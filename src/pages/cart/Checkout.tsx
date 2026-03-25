@@ -276,8 +276,8 @@ const Checkout = () => {
                         <p className="text-xs text-muted-foreground">Bank transfer or other methods</p>
                       </div>
                     </Label>
+                  </div>
                 </RadioGroup>
-              </div>
               </div>
 
               <Button type="submit" className="w-full h-12 bg-accent hover:bg-accent-hover text-accent-foreground font-semibold" disabled={submitting || items.length === 0}>
