@@ -20,7 +20,13 @@ import MyCourses from "./pages/dashboard/MyCourses";
 import MyEbooks from "./pages/dashboard/MyEbooks";
 import WalletPage from "./pages/dashboard/WalletPage";
 import SettingsPage from "./pages/dashboard/SettingsPage";
+import QuizzesPage from "./pages/dashboard/QuizzesPage";
+import AssignmentsPage from "./pages/dashboard/AssignmentsPage";
+import CertificatesPage from "./pages/dashboard/CertificatesPage";
+import ReferralsPage from "./pages/dashboard/ReferralsPage";
 import LessonPlayer from "./pages/learn/LessonPlayer";
+import QuizPlayer from "./pages/quiz/QuizPlayer";
+import AssignmentSubmit from "./pages/assignment/AssignmentSubmit";
 import EbookCatalog from "./pages/ebooks/EbookCatalog";
 import EbookDetail from "./pages/ebooks/EbookDetail";
 
@@ -50,10 +56,16 @@ const App = () => (
               <Route index element={<DashboardOverview />} />
               <Route path="courses" element={<MyCourses />} />
               <Route path="ebooks" element={<MyEbooks />} />
+              <Route path="quizzes" element={<QuizzesPage />} />
+              <Route path="assignments" element={<AssignmentsPage />} />
+              <Route path="certificates" element={<CertificatesPage />} />
+              <Route path="referrals" element={<ReferralsPage />} />
               <Route path="wallet" element={<WalletPage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
             <Route path="/learn/:courseSlug/:lessonId" element={<LessonPlayer />} />
+            <Route path="/quiz/:quizId" element={<QuizPlayer />} />
+            <Route path="/assignment/:assignmentId" element={<AssignmentSubmit />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
