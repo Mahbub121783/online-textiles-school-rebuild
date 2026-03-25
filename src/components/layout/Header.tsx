@@ -103,9 +103,9 @@ const Header = () => {
           {/* Auth */}
           {user ? (
             <div className="hidden md:flex items-center gap-2">
-              <Button variant="ghost" size="sm" onClick={() => navigate('/profile')}>
+              <Button variant="ghost" size="sm" onClick={() => navigate('/dashboard')}>
                 <User className="h-4 w-4 mr-1" />
-                Profile
+                Dashboard
               </Button>
               <Button variant="ghost" size="icon" onClick={signOut}><LogOut className="h-4 w-4" /></Button>
             </div>
@@ -136,7 +136,7 @@ const Header = () => {
             <div className="border-t pt-3 mt-3 space-y-2">
               {user ? (
                 <>
-                  <Button variant="outline" className="w-full" onClick={() => { navigate('/profile'); setMobileMenuOpen(false); }}>My Profile</Button>
+                  <Button variant="outline" className="w-full" onClick={() => { navigate('/dashboard'); setMobileMenuOpen(false); }}>Dashboard</Button>
                   <Button variant="ghost" className="w-full" onClick={() => { signOut(); setMobileMenuOpen(false); }}>Sign Out</Button>
                 </>
               ) : (
