@@ -131,6 +131,7 @@ const App = () => (
                   <Route path="courses" element={<AdminCourses />} />
                   <Route path="courses/new" element={<CourseBuilder />} />
                   <Route path="courses/:courseId" element={<CourseBuilder />} />
+                  {/* Certificates now lives inside Courses tab, remove standalone route */}
                   <Route path="coupons" element={<AdminCoupons />} />
                   <Route path="wallets" element={<AdminWallets />} />
                   <Route path="pages" element={<AdminPages />} />
