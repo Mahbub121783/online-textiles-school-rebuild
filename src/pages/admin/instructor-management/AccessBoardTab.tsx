@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
@@ -6,11 +7,15 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { MoreHorizontal, ShieldOff, KeyRound, BookX } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { MoreHorizontal, ShieldOff, KeyRound, BookX, Search } from 'lucide-react';
 
 const AccessBoardTab = () => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
 
   const { data: instructors, isLoading } = useQuery({
     queryKey: ['access-board-instructors'],
@@ -27,7 +32,6 @@ const AccessBoardTab = () => {
         .select('id, full_name, is_active')
         .in('id', ids);
 
-      // Get course counts and revenue per instructor
       const { data: courses } = await supabase
         .from('courses')
         .select('id, instructor_id, price, enrollment_count')
@@ -78,16 +82,52 @@ const AccessBoardTab = () => {
     },
   });
 
+  // Apply filters
+  const filteredInstructors = (instructors || []).filter(inst => {
+    const matchesSearch = !searchQuery ||
+      (inst.full_name || '').toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesStatus = statusFilter === 'all' ||
+      (statusFilter === 'active' && inst.is_active) ||
+      (statusFilter === 'suspended' && !inst.is_active);
+    return matchesSearch && matchesStatus;
+  });
+
   return (
     <div className="space-y-6">
+      {/* Search & Filter */}
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search by instructor name..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-full sm:w-[160px]">
+            <SelectValue placeholder="Filter status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Statuses</SelectItem>
+            <SelectItem value="active">Active</SelectItem>
+            <SelectItem value="suspended">Suspended</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
       <Card className="bg-secondary/50 border-none">
         <CardHeader>
-          <CardTitle className="font-heading text-lg">Approved Instructors</CardTitle>
+          <CardTitle className="font-heading text-lg">
+            Approved Instructors
+            {searchQuery && <span className="text-sm font-normal text-muted-foreground ml-2">({filteredInstructors.length} results)</span>}
+          </CardTitle>
         </CardHeader>
         <CardContent>
           {isLoading ? (
             <p className="text-sm text-muted-foreground">Loading...</p>
-          ) : !instructors?.length ? (
+          ) : !filteredInstructors.length ? (
             <p className="text-sm text-muted-foreground">No instructors found.</p>
           ) : (
             <div className="rounded-lg overflow-hidden bg-card">
@@ -102,7 +142,7 @@ const AccessBoardTab = () => {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {instructors.map((inst) => (
+                  {filteredInstructors.map((inst) => (
                     <TableRow key={inst.id}>
                       <TableCell className="font-medium">{inst.full_name || 'N/A'}</TableCell>
                       <TableCell>{inst.activeCourses}</TableCell>

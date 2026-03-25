@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
@@ -5,17 +6,20 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { CheckCircle, XCircle, UserPlus } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { CheckCircle, XCircle, UserPlus, Search } from 'lucide-react';
 import { format } from 'date-fns';
 
 const ApprovalsTab = () => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
 
   const { data: pendingInstructors, isLoading } = useQuery({
     queryKey: ['pending-instructors'],
     queryFn: async () => {
-      // Get users with instructor role who are not yet active
       const { data: roles } = await supabase
         .from('user_roles')
         .select('user_id, assigned_at')
@@ -38,12 +42,24 @@ const ApprovalsTab = () => {
   });
 
   const approveMutation = useMutation({
-    mutationFn: async (userId: string) => {
+    mutationFn: async ({ userId, email }: { userId: string; email?: string }) => {
       const { error } = await supabase
         .from('user_profiles')
         .update({ is_active: true })
         .eq('id', userId);
       if (error) throw error;
+
+      // Send welcome email via transactional email
+      if (email) {
+        await supabase.functions.invoke('send-transactional-email', {
+          body: {
+            templateName: 'instructor-welcome',
+            recipientEmail: email,
+            idempotencyKey: `instructor-welcome-${userId}`,
+            templateData: { name: pendingInstructors?.find(i => i.id === userId)?.full_name || 'Instructor' },
+          },
+        });
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pending-instructors'] });
@@ -56,7 +72,6 @@ const ApprovalsTab = () => {
 
   const rejectMutation = useMutation({
     mutationFn: async (userId: string) => {
-      // Remove instructor role
       const { error } = await supabase
         .from('user_roles')
         .delete()
@@ -74,8 +89,19 @@ const ApprovalsTab = () => {
     },
   });
 
-  const pending = pendingInstructors?.filter(i => i.status === 'pending') || [];
-  const approved = pendingInstructors?.filter(i => i.status === 'approved') || [];
+  const allInstructors = pendingInstructors || [];
+  const pending = allInstructors.filter(i => i.status === 'pending');
+  const approved = allInstructors.filter(i => i.status === 'approved');
+
+  // Apply filters
+  const filteredInstructors = allInstructors.filter(i => {
+    const matchesSearch = !searchQuery ||
+      (i.full_name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (i.occupation || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (i.current_job || '').toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesStatus = statusFilter === 'all' || i.status === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
 
   return (
     <div className="space-y-6">
@@ -108,7 +134,7 @@ const ApprovalsTab = () => {
             <div className="flex items-center gap-3">
               <XCircle className="h-8 w-8 text-accent" />
               <div>
-                <p className="text-2xl font-bold font-heading">{pendingInstructors?.length || 0}</p>
+                <p className="text-2xl font-bold font-heading">{allInstructors.length}</p>
                 <p className="text-sm text-muted-foreground">Total Applicants</p>
               </div>
             </div>
@@ -116,16 +142,42 @@ const ApprovalsTab = () => {
         </Card>
       </div>
 
-      {/* Pending Table */}
+      {/* Search & Filter */}
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search by name or expertise..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-full sm:w-[160px]">
+            <SelectValue placeholder="Filter status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Statuses</SelectItem>
+            <SelectItem value="pending">Pending</SelectItem>
+            <SelectItem value="approved">Approved</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Table */}
       <Card className="bg-secondary/50 border-none">
         <CardHeader>
-          <CardTitle className="font-heading text-lg">Pending Applications</CardTitle>
+          <CardTitle className="font-heading text-lg">
+            Instructor Applications
+            {searchQuery && <span className="text-sm font-normal text-muted-foreground ml-2">({filteredInstructors.length} results)</span>}
+          </CardTitle>
         </CardHeader>
         <CardContent>
           {isLoading ? (
             <p className="text-muted-foreground text-sm">Loading...</p>
-          ) : pending.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No pending applications.</p>
+          ) : filteredInstructors.length === 0 ? (
+            <p className="text-muted-foreground text-sm">No applications found.</p>
           ) : (
             <div className="rounded-lg overflow-hidden bg-card">
               <Table>
@@ -139,7 +191,7 @@ const ApprovalsTab = () => {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {pending.map((instructor) => (
+                  {filteredInstructors.map((instructor) => (
                     <TableRow key={instructor.id}>
                       <TableCell className="font-medium">{instructor.full_name || 'N/A'}</TableCell>
                       <TableCell>{instructor.occupation || instructor.current_job || 'Not specified'}</TableCell>
@@ -149,31 +201,40 @@ const ApprovalsTab = () => {
                           : 'N/A'}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="bg-warning/10 text-warning border-warning/30">
-                          Pending
+                        <Badge
+                          variant="outline"
+                          className={instructor.status === 'pending'
+                            ? 'bg-warning/10 text-warning border-warning/30'
+                            : 'bg-success/10 text-success border-success/30'}
+                        >
+                          {instructor.status === 'pending' ? 'Pending' : 'Approved'}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right space-x-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-success hover:text-success hover:bg-success/10"
-                          onClick={() => approveMutation.mutate(instructor.id)}
-                          disabled={approveMutation.isPending}
-                        >
-                          <CheckCircle className="h-4 w-4 mr-1" />
-                          Approve & Email
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-accent hover:text-accent hover:bg-accent/10"
-                          onClick={() => rejectMutation.mutate(instructor.id)}
-                          disabled={rejectMutation.isPending}
-                        >
-                          <XCircle className="h-4 w-4 mr-1" />
-                          Reject
-                        </Button>
+                        {instructor.status === 'pending' && (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-success hover:text-success hover:bg-success/10"
+                              onClick={() => approveMutation.mutate({ userId: instructor.id })}
+                              disabled={approveMutation.isPending}
+                            >
+                              <CheckCircle className="h-4 w-4 mr-1" />
+                              Approve & Email
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-accent hover:text-accent hover:bg-accent/10"
+                              onClick={() => rejectMutation.mutate(instructor.id)}
+                              disabled={rejectMutation.isPending}
+                            >
+                              <XCircle className="h-4 w-4 mr-1" />
+                              Reject
+                            </Button>
+                          </>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}
