@@ -97,7 +97,17 @@ const AdminUsers = () => {
 
   return (
     <div className="space-y-6">
-      <h2 className="font-heading text-2xl font-bold">User Management</h2>
+      <div className="flex items-center justify-between">
+        <h2 className="font-heading text-2xl font-bold">User Management</h2>
+        <div className="flex gap-2">
+          <Link to="/admin/instructors" className="text-xs text-primary hover:underline flex items-center gap-1">
+            <UserCog className="h-3 w-3" /> Instructor Mgmt
+          </Link>
+          <Link to="/admin/payment" className="text-xs text-primary hover:underline flex items-center gap-1">
+            <CreditCard className="h-3 w-3" /> Payments
+          </Link>
+        </div>
+      </div>
 
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
