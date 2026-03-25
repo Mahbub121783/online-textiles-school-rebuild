@@ -1,104 +1,93 @@
 
 
-## Plan: Add "Setup" and "Payment" Admin Menus
+## Plan: Payment System Overhaul -- Date Filters, Send Money Options, Instructor Integration, Real Accounting
 
 ### Overview
-Two new collapsible sidebar menus in the admin panel:
-1. **Setup** -- SMTP configuration + Email Templates editor
-2. **Payment** -- Payment gateway settings + Payment dashboard with revenue analytics, refund system, and user/instructor financial views
+Four interconnected improvements: (1) date range filters + CSV export on Payment Dashboard, (2) bKash/Nagad/Rocket send-money (personal number) options alongside merchant, (3) connect instructor withdrawal requests to the Payment and Financials systems, (4) proper debit/credit accounting with revenue share auto-calculation on every completed order.
 
-### Architecture
-Same URL-param routing pattern as CMS and Instructor Management:
-- `/admin/setup` (default: smtp), `/admin/setup/:tab`
-- `/admin/payment` (default: dashboard), `/admin/payment/:tab`
+### 1. Payment Dashboard -- Date Range Filters & CSV Export
 
-```text
-Admin Sidebar
-├── Dashboard
-├── Users
-├── Instructor Mgmt (collapsible)
-├── CMS (collapsible)
-├── Setup (collapsible) ← NEW
-│   ├── SMTP
-│   └── Email Templates
-├── Payment (collapsible) ← NEW
-│   ├── Dashboard
-│   ├── Settings
-│   └── Refunds
-├── Coupons
-├── Pages
-├── ...
-```
+**File: `src/pages/admin/payment/PaymentDashboardTab.tsx`**
+- Add `startDate` and `endDate` state with date pickers (Popover + Calendar)
+- Filter orders query by `created_at` range when dates are set
+- Add "Export CSV" button that converts filtered orders to CSV and triggers browser download
+- Metric cards recalculate based on filtered date range
+- CSV columns: Order ID, Customer, Amount, Payment Method, Status, Date
 
-### Database Changes
+### 2. Payment Settings -- Send Money / Personal Number Options
 
-**New table: `payment_gateways`** -- stores gateway credentials
-- `id uuid PK`, `gateway_name text` (bkash/nagad/rocket/bank/uddoktapay/sslcommerz), `display_name text`, `credentials jsonb`, `is_active boolean default false`, `created_at`, `updated_at`
-- RLS: admin/super_admin only for all operations
+**File: `src/pages/admin/payment/PaymentSettingsTab.tsx`**
+- For bKash, Nagad, Rocket: add a second mode toggle "Merchant" vs "Send Money/Payment"
+- Send Money mode fields: just Phone Number + Account Type (Personal/Agent)
+- This mode is for manual payment where customers send money to a number
+- Store `payment_mode: 'merchant' | 'send_money'` in the credentials JSON
+- When send_money mode is active, show the number prominently in checkout
 
-**New table: `refund_requests`** -- tracks refund processing
-- `id uuid PK`, `order_id uuid`, `user_id uuid`, `amount numeric`, `refund_method text` (direct/wallet), `transaction_reference text`, `reason text`, `status text default 'pending'`, `processed_by uuid`, `processed_at timestamptz`, `created_at`
-- RLS: admin can manage, users can view own
+**File: `src/pages/cart/Checkout.tsx`**
+- Query `payment_gateways` table to get active gateways
+- Dynamically render payment options based on what's enabled
+- For send_money gateways: show the number and instructions ("Send ৳X to 01XXXXXXXXX via bKash Send Money, then enter Transaction ID")
+- Add a Transaction ID input field for manual verification
+- Store `payment_method` as the actual gateway name (e.g., `bkash_send_money`)
+
+### 3. Instructor Withdrawal & Payment Integration
+
+**File: `src/pages/instructor/InstructorWallet.tsx`**
+- Replace the placeholder "Request Withdrawal" button with a real form
+- Dialog: Amount input (max = wallet balance), preferred method dropdown (bKash/Nagad/Rocket/Bank)
+- On submit: insert a `wallet_transactions` record with `type: 'withdrawal_request'`
+- Show pending withdrawal requests in a small table below
+
+**File: `src/pages/admin/instructor-management/FinancialsTab.tsx`**
+- Add "Approve" and "Reject" action buttons on each withdrawal queue row
+- Approve: calls `debit_wallet` RPC to deduct from instructor wallet, updates transaction type to `debit`, shows toast
+- Reject: updates transaction description to "Rejected: [reason]", removes from queue
+- Link "View in Payment Dashboard" to `/admin/payment/dashboard` with user filter pre-selected
+
+**File: `src/pages/admin/payment/PaymentDashboardTab.tsx`**
+- Add "Instructor Payouts" section showing instructor-specific wallet debits
+- When selecting an instructor in the user filter, show their: revenue share %, total earned, total withdrawn, pending withdrawals
+
+### 4. Real Accounting -- Revenue Share Auto-Calculation
+
+**File: `supabase/functions/process-payment/index.ts`** (update)
+- After marking order as completed and creating enrollments, calculate instructor revenue share:
+  - For each course item: get `revenue_share_pct` from course (or fallback to `global_instructor_share` from `site_settings`)
+  - Credit instructor wallet: `credit_wallet(instructor_id, item_price * share_pct / 100, "Revenue from order X")`
+  - This makes instructor earnings automatic on every completed payment
+
+**File: `src/pages/cart/Checkout.tsx`** (update wallet payment path)
+- After wallet payment completes, also calculate and credit instructor revenue share (same logic as edge function)
+- Use `supabase.rpc('credit_wallet', ...)` for each course instructor
+
+**File: `src/pages/admin/payment/PaymentDashboardTab.tsx`** (accounting summary)
+- Add a new "Financial Summary" card showing:
+  - Total Revenue (all completed orders)
+  - Platform Revenue (total - instructor shares)
+  - Instructor Payouts (total debits to instructors)
+  - Refunds Issued
+  - Net Platform Profit = Platform Revenue - Refunds
+- These calculations come from `orders` (completed) + `wallet_transactions` (credits/debits)
 
 ### Files to Create
-
-**1. `src/pages/admin/AdminSetup.tsx`** -- Shell component
-- Maps tab param to SMTP and EmailTemplates components
-
-**2. `src/pages/admin/setup/SmtpSettingsTab.tsx`**
-- Form to configure SMTP: Host, Port, Username, Password, Encryption (TLS/SSL/None), From Email, From Name
-- Stores in `site_settings` with keys like `smtp_host`, `smtp_port`, `smtp_user`, `smtp_pass`, etc.
-- "Test Connection" button that shows a toast
-- "Save SMTP Settings" button
-
-**3. `src/pages/admin/setup/EmailTemplatesTab.tsx`**
-- List of template types: Order Confirmation, Order Cancellation, Instructor Approved, Instructor Rejected, Student Account Approved, Student Account Rejected, Password Reset, Welcome Email, Enrollment Confirmation, Certificate Issued
-- Each template: editable Subject + Rich text body with placeholder variables (e.g., `{{user_name}}`, `{{order_id}}`)
-- Stores in `site_settings` as JSON (key: `email_template_<type>`, value: JSON with subject + body)
-- Preview button to see rendered template
-
-**4. `src/pages/admin/AdminPayment.tsx`** -- Shell component
-- Maps tab param to Dashboard, Settings, Refunds
-
-**5. `src/pages/admin/payment/PaymentDashboardTab.tsx`**
-- Top metric cards: Total Revenue, Total Refunds, Net Revenue, Pending Orders
-- Chart: Revenue by payment platform (bKash/Nagad/Rocket/Bank/UddoktaPay)
-- Account-wise payment breakdown table from `orders` + `invoices`
-- User/Instructor financial selector: dropdown to pick any user/instructor and see their payment history, wallet balance, and revenue split
-
-**6. `src/pages/admin/payment/PaymentSettingsTab.tsx`**
-- Gateway configuration cards for each provider:
-  - **bKash**: Merchant Number, API Key, API Secret, Sandbox toggle
-  - **Nagad**: Merchant ID, Public Key, Private Key, Sandbox toggle
-  - **Rocket**: Merchant Number, API credentials
-  - **Bank Transfer**: Bank Name, Account Name, Account Number, Branch, Routing Number
-  - **UddoktaPay**: API Key, Webhook Secret (pre-filled from existing setup)
-  - **SSLCommerz**: Store ID, Store Password, Sandbox toggle
-- Each gateway has an Enable/Disable toggle and a Save button
-- Reads/writes `payment_gateways` table
-
-**7. `src/pages/admin/payment/RefundsTab.tsx`**
-- Refund initiation: search by Order ID or Transaction Reference
-- Shows order details, items, payment method, user info
-- Two refund options: "Direct Refund" (marks as refunded via original payment method) or "Wallet Credit" (calls `credit_wallet` RPC)
-- Refund queue table: all refund requests with status (Pending/Processed/Rejected)
-- Connects to instructor revenue: if a course refund, deducts from instructor's revenue share
+None -- all changes are to existing files.
 
 ### Files to Modify
+1. `src/pages/admin/payment/PaymentDashboardTab.tsx` -- date filters, CSV export, instructor payouts section, financial summary
+2. `src/pages/admin/payment/PaymentSettingsTab.tsx` -- send money mode for bKash/Nagad/Rocket
+3. `src/pages/cart/Checkout.tsx` -- dynamic gateway rendering, send money flow, instructor revenue share on wallet pay
+4. `src/pages/instructor/InstructorWallet.tsx` -- real withdrawal request form
+5. `src/pages/admin/instructor-management/FinancialsTab.tsx` -- approve/reject withdrawal actions
+6. `supabase/functions/process-payment/index.ts` -- auto-credit instructor revenue share on payment completion
 
-**8. `src/components/layout/AdminSidebar.tsx`**
-- Add "Setup" collapsible menu with Wrench icon between CMS and bottomItems
-- Add "Payment" collapsible menu with CreditCard icon after Setup
-- Remove standalone "Wallets" from bottomItems (absorbed into Payment)
-
-**9. `src/App.tsx`**
-- Add lazy imports for AdminSetup, AdminPayment
-- Add routes: `setup`, `setup/:tab`, `payment`, `payment/:tab`
+### Database Changes
+None -- existing tables (`payment_gateways`, `wallet_transactions`, `wallets`, `orders`, `courses`) already support all needed fields. The `credentials` JSONB column in `payment_gateways` will store the new `payment_mode` and `phone_number` fields.
 
 ### Technical Details
-- All settings stored in `site_settings` table (SMTP) or new `payment_gateways` table (gateway creds)
-- Payment dashboard queries `orders`, `invoices`, `wallet_transactions`, `wallets`, `user_profiles`, `user_roles` for comprehensive financial view
-- Refund system uses existing `credit_wallet` RPC for wallet refunds and logs to `refund_requests`
-- SMTP credentials stored encrypted-at-rest in Supabase (via site_settings) -- actual sending uses Edge Functions
-- Email templates stored as JSON in `site_settings`, rendered server-side by Edge Functions when sending
+- Date filtering uses `date-fns` format with Shadcn Calendar + Popover
+- CSV export uses client-side Blob creation + `URL.createObjectURL` for download
+- Revenue share calculation: `item_price * (course.revenue_share_pct || global_share) / 100`
+- Withdrawal flow: instructor creates `withdrawal_request` type transaction -> admin approves -> `debit_wallet` RPC called -> transaction updated
+- All wallet operations use existing `credit_wallet` and `debit_wallet` RPCs for atomic balance updates
+- Checkout dynamically reads `payment_gateways` where `is_active = true` to show available methods
 
