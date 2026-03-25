@@ -101,7 +101,7 @@ const CourseBuilder = () => {
       is_public: form.is_public, content_drip_enabled: form.content_drip_enabled,
       certificate_threshold_pct: Number(form.certificate_threshold_pct) || 100,
       revenue_share_pct: Number(form.revenue_share_pct) || 70,
-      instructor_id: user!.id,
+      instructor_id: course?.instructor_id || user!.id,
     };
     if (status) payload.review_status = status;
     if (status === 'approved') payload.is_published = true;
