@@ -115,6 +115,38 @@ Deno.serve(async (req) => {
                   course_id: item.item_id,
                   payment_id: orderId,
                 }, { onConflict: 'user_id,course_id' }).select()
+
+                // Auto-credit instructor revenue share
+                const { data: course } = await serviceSupabase
+                  .from('courses')
+                  .select('instructor_id, revenue_share_pct')
+                  .eq('id', item.item_id)
+                  .single()
+
+                if (course?.instructor_id) {
+                  // Get global share fallback
+                  let sharePct = Number(course.revenue_share_pct ?? 70)
+                  if (!course.revenue_share_pct) {
+                    const { data: globalSetting } = await serviceSupabase
+                      .from('site_settings')
+                      .select('value')
+                      .eq('key', 'global_instructor_share')
+                      .single()
+                    if (globalSetting?.value) {
+                      sharePct = Number(globalSetting.value)
+                    }
+                  }
+
+                  const instructorAmount = (Number(item.price) * sharePct) / 100
+                  if (instructorAmount > 0) {
+                    await serviceSupabase.rpc('credit_wallet', {
+                      _user_id: course.instructor_id,
+                      _amount: instructorAmount,
+                      _description: `Revenue from order ${orderId.slice(0, 8)}`,
+                      _reference_id: orderId,
+                    })
+                  }
+                }
               }
             }
           }
