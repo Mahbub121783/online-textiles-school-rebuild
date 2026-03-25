@@ -6,6 +6,7 @@ import { useCartStore } from '@/stores/cartStore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ShoppingCart, Search } from 'lucide-react';
+import SEOHead from '@/components/SEOHead';
 import UtilityBar from '@/components/layout/UtilityBar';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
@@ -49,6 +50,18 @@ const EbookCatalog = () => {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <SEOHead
+        title="eBook Library"
+        description="Browse textile engineering eBooks covering Spinning, Weaving, Dyeing, Quality Control, Merchandising and more. Download and learn at your own pace."
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: 'eBook Library — Online Textile School',
+          description: 'Comprehensive textile engineering eBooks for students and professionals.',
+          url: window.location.href,
+          provider: { '@type': 'EducationalOrganization', name: 'Online Textile School' },
+        }}
+      />
       <UtilityBar /><Header />
       <main className="flex-1 pb-14 lg:pb-0">
         <div className="bg-secondary py-6">
