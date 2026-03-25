@@ -24,7 +24,7 @@ const BlogPost = () => {
         .eq('slug', slug)
         .eq('status', 'published')
         .single();
-      return data;
+      return data as any;
     },
   });
 

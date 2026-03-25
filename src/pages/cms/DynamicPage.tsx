@@ -22,7 +22,7 @@ const DynamicPage = () => {
         .eq('status', 'published')
         .single();
       if (error) throw error;
-      return data;
+      return data as any;
     },
   });
 

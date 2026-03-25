@@ -32,7 +32,7 @@ const InstructorWallet = () => {
         </div>
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Total Earnings</CardTitle></CardHeader>
-          <CardContent><p className="text-2xl font-bold text-green-600">৳{totalEarnings.toLocaleString()}</p></CardContent>
+          <CardContent><p className="text-2xl font-bold text-primary">৳{totalEarnings.toLocaleString()}</p></CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Transactions</CardTitle></CardHeader>

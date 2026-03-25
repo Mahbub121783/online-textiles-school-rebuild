@@ -38,7 +38,7 @@ const PageEditor = () => {
     enabled: !!pageId,
     queryFn: async () => {
       const { data } = await supabase.from('pages' as any).select('*').eq('id', pageId).single();
-      return data;
+      return data as any;
     },
   });
 
