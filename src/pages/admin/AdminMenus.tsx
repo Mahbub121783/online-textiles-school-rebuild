@@ -33,7 +33,7 @@ const AdminMenus = () => {
 
   const loadMenu = (location: string) => {
     setSelectedLocation(location);
-    const menu = menus.find((m: any) => m.location === location);
+    const menu = menus.find((m: any) => m.location === location) as any;
     if (menu) {
       setMenuId(menu.id);
       setMenuName(menu.name);
