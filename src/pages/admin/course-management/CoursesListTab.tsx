@@ -93,7 +93,7 @@ const CoursesListTab = () => {
               <Button size="sm" variant="outline" className="text-destructive gap-1" onClick={bulkReject}><X className="h-3.5 w-3.5" /> Reject</Button>
             </>
           )}
-          <Button size="sm" className="bg-accent hover:bg-accent-hover text-accent-foreground gap-1.5" onClick={() => navigate('/admin/courses/new')}>
+          <Button size="sm" className="bg-accent hover:bg-accent-hover text-accent-foreground gap-1.5" onClick={() => navigate('/admin/cms/courses/new')}>
             <PlusCircle className="h-4 w-4" /> Create Course
           </Button>
         </div>
@@ -147,7 +147,7 @@ const CoursesListTab = () => {
                       <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => window.open(`/courses/${c.slug}`, '_blank')}><Eye className="h-4 w-4 mr-2" /> View</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => navigate(`/admin/courses/${c.id}`)}><Pencil className="h-4 w-4 mr-2" /> Edit</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => navigate(`/admin/cms/courses/${c.id}`)}><Pencil className="h-4 w-4 mr-2" /> Edit</DropdownMenuItem>
                         {c.review_status !== 'approved' && <DropdownMenuItem onClick={() => approveCourse.mutate(c.id)}><Check className="h-4 w-4 mr-2 text-primary" /> Approve</DropdownMenuItem>}
                         {c.review_status !== 'rejected' && <DropdownMenuItem onClick={() => setRejectDialog({ open: true, courseId: c.id })}><X className="h-4 w-4 mr-2 text-destructive" /> Reject</DropdownMenuItem>}
                         <DropdownMenuItem className="text-destructive" onClick={() => deleteCourse.mutate(c.id)}><Trash2 className="h-4 w-4 mr-2" /> Archive</DropdownMenuItem>
