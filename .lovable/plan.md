@@ -1,59 +1,104 @@
 
 
-## Plan: Add "Instructor Management" to Admin Dashboard
+## Plan: Add "Setup" and "Payment" Admin Menus
 
 ### Overview
-Add a new "Instructor Management" menu item to the admin sidebar with 4 sub-tabs (Approvals, Financials, Access Board, Communications), following the same URL-param routing pattern used by the CMS module.
+Two new collapsible sidebar menus in the admin panel:
+1. **Setup** -- SMTP configuration + Email Templates editor
+2. **Payment** -- Payment gateway settings + Payment dashboard with revenue analytics, refund system, and user/instructor financial views
 
 ### Architecture
-- Route: `/admin/instructors` (default: approvals), `/admin/instructors/:tab`
-- Same pattern as `AdminCourses.tsx` -- a shell component that renders the active tab based on URL param
-- Sidebar gets a new nav item between Users and CMS
+Same URL-param routing pattern as CMS and Instructor Management:
+- `/admin/setup` (default: smtp), `/admin/setup/:tab`
+- `/admin/payment` (default: dashboard), `/admin/payment/:tab`
+
+```text
+Admin Sidebar
+├── Dashboard
+├── Users
+├── Instructor Mgmt (collapsible)
+├── CMS (collapsible)
+├── Setup (collapsible) ← NEW
+│   ├── SMTP
+│   └── Email Templates
+├── Payment (collapsible) ← NEW
+│   ├── Dashboard
+│   ├── Settings
+│   └── Refunds
+├── Coupons
+├── Pages
+├── ...
+```
+
+### Database Changes
+
+**New table: `payment_gateways`** -- stores gateway credentials
+- `id uuid PK`, `gateway_name text` (bkash/nagad/rocket/bank/uddoktapay/sslcommerz), `display_name text`, `credentials jsonb`, `is_active boolean default false`, `created_at`, `updated_at`
+- RLS: admin/super_admin only for all operations
+
+**New table: `refund_requests`** -- tracks refund processing
+- `id uuid PK`, `order_id uuid`, `user_id uuid`, `amount numeric`, `refund_method text` (direct/wallet), `transaction_reference text`, `reason text`, `status text default 'pending'`, `processed_by uuid`, `processed_at timestamptz`, `created_at`
+- RLS: admin can manage, users can view own
 
 ### Files to Create
 
-**1. `src/pages/admin/AdminInstructors.tsx`** -- Shell with tab routing
-- Maps tab param to 4 components: approvals (default), financials, access-board, communications
+**1. `src/pages/admin/AdminSetup.tsx`** -- Shell component
+- Maps tab param to SMTP and EmailTemplates components
 
-**2. `src/pages/admin/instructor-management/ApprovalsTab.tsx`**
-- Queries `user_roles` + `user_profiles` for users with pending instructor applications (or role = 'instructor' + is_active filtering)
-- Soft Slate (#E9ECEF) background, bento-style table
-- Columns: Applicant Name, Field of Expertise (from `occupation` or `current_job`), Applied Date, Status
-- Ghost buttons: green "Approve & Email" (assigns instructor role, shows toast), terracotta "Reject"
-- Uses existing `user_roles` table and `has_role` function
+**2. `src/pages/admin/setup/SmtpSettingsTab.tsx`**
+- Form to configure SMTP: Host, Port, Username, Password, Encryption (TLS/SSL/None), From Email, From Name
+- Stores in `site_settings` with keys like `smtp_host`, `smtp_port`, `smtp_user`, `smtp_pass`, etc.
+- "Test Connection" button that shows a toast
+- "Save SMTP Settings" button
 
-**3. `src/pages/admin/instructor-management/FinancialsTab.tsx`**
-- Top 3 metric cards: Global Platform Profit %, Pending Withdrawals, Total Payouts
-- Two-column revenue split: global share input (reads/writes `site_settings` key `global_instructor_share`), individual override list
-- Withdrawal queue table from `wallet_transactions` where type = 'withdrawal_request'
-- Bonus/Gift widget: dropdown to pick instructor, amount, reason -- calls `credit_wallet` RPC
+**3. `src/pages/admin/setup/EmailTemplatesTab.tsx`**
+- List of template types: Order Confirmation, Order Cancellation, Instructor Approved, Instructor Rejected, Student Account Approved, Student Account Rejected, Password Reset, Welcome Email, Enrollment Confirmation, Certificate Issued
+- Each template: editable Subject + Rich text body with placeholder variables (e.g., `{{user_name}}`, `{{order_id}}`)
+- Stores in `site_settings` as JSON (key: `email_template_<type>`, value: JSON with subject + body)
+- Preview button to see rendered template
 
-**4. `src/pages/admin/instructor-management/AccessBoardTab.tsx`**
-- Table of approved instructors with: Name, Active Courses count, Total Revenue, Access Controls dropdown
-- Dropdown actions: Suspend Account (toggle `is_active`), Reset Password (triggers Supabase auth admin), Revoke Course Access
+**4. `src/pages/admin/AdminPayment.tsx`** -- Shell component
+- Maps tab param to Dashboard, Settings, Refunds
 
-**5. `src/pages/admin/instructor-management/CommunicationsTab.tsx`**
-- Top: Notification form -- recipient target dropdown, subject, rich text area, send method toggle
-- Bottom: Course Marks Sender -- course dropdown, student roll/email, grade input, "Dispatch Official Mark" button
+**5. `src/pages/admin/payment/PaymentDashboardTab.tsx`**
+- Top metric cards: Total Revenue, Total Refunds, Net Revenue, Pending Orders
+- Chart: Revenue by payment platform (bKash/Nagad/Rocket/Bank/UddoktaPay)
+- Account-wise payment breakdown table from `orders` + `invoices`
+- User/Instructor financial selector: dropdown to pick any user/instructor and see their payment history, wallet balance, and revenue split
+
+**6. `src/pages/admin/payment/PaymentSettingsTab.tsx`**
+- Gateway configuration cards for each provider:
+  - **bKash**: Merchant Number, API Key, API Secret, Sandbox toggle
+  - **Nagad**: Merchant ID, Public Key, Private Key, Sandbox toggle
+  - **Rocket**: Merchant Number, API credentials
+  - **Bank Transfer**: Bank Name, Account Name, Account Number, Branch, Routing Number
+  - **UddoktaPay**: API Key, Webhook Secret (pre-filled from existing setup)
+  - **SSLCommerz**: Store ID, Store Password, Sandbox toggle
+- Each gateway has an Enable/Disable toggle and a Save button
+- Reads/writes `payment_gateways` table
+
+**7. `src/pages/admin/payment/RefundsTab.tsx`**
+- Refund initiation: search by Order ID or Transaction Reference
+- Shows order details, items, payment method, user info
+- Two refund options: "Direct Refund" (marks as refunded via original payment method) or "Wallet Credit" (calls `credit_wallet` RPC)
+- Refund queue table: all refund requests with status (Pending/Processed/Rejected)
+- Connects to instructor revenue: if a course refund, deducts from instructor's revenue share
 
 ### Files to Modify
 
-**6. `src/components/layout/AdminSidebar.tsx`**
-- Add "Instructor Management" item with `UserCog` icon at `/admin/instructors` between Users and CMS
+**8. `src/components/layout/AdminSidebar.tsx`**
+- Add "Setup" collapsible menu with Wrench icon between CMS and bottomItems
+- Add "Payment" collapsible menu with CreditCard icon after Setup
+- Remove standalone "Wallets" from bottomItems (absorbed into Payment)
 
-**7. `src/App.tsx`**
-- Add routes: `<Route path="instructors" element={<AdminInstructors />} />` and `<Route path="instructors/:tab" element={<AdminInstructors />} />`
-
-### Database
-- No new tables needed. Uses existing: `user_profiles`, `user_roles`, `courses`, `wallets`, `wallet_transactions`, `site_settings`, `enrollments`
-- May need a new `site_settings` row for `global_instructor_share` (insert via data tool, not migration)
+**9. `src/App.tsx`**
+- Add lazy imports for AdminSetup, AdminPayment
+- Add routes: `setup`, `setup/:tab`, `payment`, `payment/:tab`
 
 ### Technical Details
-- All tabs use React Query for real-time data fetching
-- Tab switching is instant (URL param change, no page reload)
-- Terracotta accent color: `hsl(var(--accent))` already defined in CSS
-- Soft Slate background: `bg-secondary` maps to #E9ECEF
-- Toast notifications via existing `useToast` hook
-- Approve action: inserts `instructor` role into `user_roles`, updates `user_profiles.is_active`
-- Bonus action: calls `supabase.rpc('credit_wallet', ...)` existing function
+- All settings stored in `site_settings` table (SMTP) or new `payment_gateways` table (gateway creds)
+- Payment dashboard queries `orders`, `invoices`, `wallet_transactions`, `wallets`, `user_profiles`, `user_roles` for comprehensive financial view
+- Refund system uses existing `credit_wallet` RPC for wallet refunds and logs to `refund_requests`
+- SMTP credentials stored encrypted-at-rest in Supabase (via site_settings) -- actual sending uses Edge Functions
+- Email templates stored as JSON in `site_settings`, rendered server-side by Edge Functions when sending
 
