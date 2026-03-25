@@ -100,6 +100,12 @@ const Header = () => {
 
           {user ? (
             <div className="hidden md:flex items-center gap-1">
+              {isAdmin && (
+                <Button variant="ghost" size="sm" onClick={() => navigate('/admin')}>
+                  <Shield className="h-4 w-4 mr-1" />
+                  Admin
+                </Button>
+              )}
               {isInstructor && (
                 <Button variant="ghost" size="sm" onClick={() => navigate('/instructor')}>
                   <GraduationCap className="h-4 w-4 mr-1" />
