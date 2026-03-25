@@ -1,113 +1,129 @@
 
 
-# Phase 5: Admin Control Panel
+# Implementation Plan
 
-## Overview
-Build a full admin panel at `/admin` with sidebar navigation, restricted to users with `admin` or `super_admin` roles. Includes user management, course approval, hero slide editor, site settings, and analytics.
-
----
-
-## 1. Database Changes
-
-**New tables: `admin_activity_log`**
-- `id` (uuid, PK), `admin_id` (uuid), `action` (text), `target_type` (text), `target_id` (text), `details` (jsonb), `created_at` (timestamptz)
-- RLS: admins/super_admins only
-
-**New RLS policies needed:**
-- `user_roles`: admins need UPDATE on referral_rewards (to approve/credit referrals)
-- `wallets`: admins need INSERT policy (currently missing — needed for admin wallet operations)
+This plan covers 4 remaining items (super_admin was already assigned in a previous message).
 
 ---
 
-## 2. Admin Layout & Sidebar
+## 1. Fix Cart Page Design Mismatch
 
-**`src/pages/admin/AdminLayout.tsx`** — Same pattern as InstructorLayout: SidebarProvider, role check for `admin`/`super_admin`, redirect if unauthorized.
+**Problem**: From the screenshot, the course catalog cards on mobile show emoji placeholders (🧵) instead of real thumbnails, and the card styling in dark mode has low contrast. The cart page items also use emoji placeholders and lack thumbnail images.
 
-**`src/components/layout/AdminSidebar.tsx`** — Navigation items:
-- Dashboard (analytics overview)
-- Users (management)
-- Courses (approval workflow)
-- Hero Slides (editor)
-- Site Settings
-- Activity Log
+**Changes**:
+- **CartPage.tsx**: Display `thumbnail_url` from the cart item instead of emoji placeholders. Add proper image fallback. Fix mobile padding so items don't collide with the bottom nav.
+- **CartStore**: The `CartItem` interface already has `thumbnail_url` — ensure `CourseCatalog` passes it when adding to cart.
+- **CourseCatalog.tsx**: Use actual `thumbnail_url` from course data instead of the 🧵 emoji gradient. Improve dark mode card contrast with proper `bg-card` and border colors.
 
 ---
 
-## 3. Admin Pages
+## 2. Integrated Wallet System (All Roles)
 
-### Dashboard (`/admin`) — `AdminDashboard.tsx`
-- Stats cards: total users, active courses, total revenue, enrollments this month
-- Charts: enrollment trend (last 30 days), revenue by month
-- Recent activity feed from `admin_activity_log`
+**Current state**: `wallets` and `wallet_transactions` tables exist. `WalletPage.tsx` exists for students. But wallets can't be inserted (no INSERT RLS), and there's no admin wallet management or instructor earnings integration.
 
-### User Management (`/admin/users`) — `AdminUsers.tsx`
-- Searchable/filterable table of all users (from `user_profiles` + `user_roles`)
-- Actions per user: assign/remove roles, toggle `is_active`, view profile details
-- Role assignment uses `user_roles` table (add/remove rows)
-- Filter by role, active status, search by name/email
+**Changes**:
 
-### Course Approval (`/admin/courses`) — `AdminCourses.tsx`
-- Table of courses filtered by `review_status` (draft/pending/approved/rejected)
-- Tab filters: Pending Review | Approved | Rejected | All
-- Actions: Approve (sets `review_status='approved'`, `is_published=true`), Reject (with reason in `rejection_reason`), View details
-- Status badges with color coding
+### Database (migrations)
+- Add INSERT policy on `wallets` so the system can create wallets for users (via admin or on signup trigger)
+- Create a DB function `ensure_wallet(user_id)` that creates a wallet if one doesn't exist and returns it
+- Create a DB function `credit_wallet(user_id, amount, description, reference_id)` and `debit_wallet(...)` that atomically update balance and insert a transaction
+- Add admin RLS on `wallets` and `wallet_transactions` for full read access
 
-### Hero Slide Editor (`/admin/hero-slides`) — `AdminHeroSlides.tsx`
-- List of all slides from `hero_slides` table with drag-to-reorder (sort_order)
-- Create/Edit form: title, subtitle, image_url, cta_text, cta_link, secondary CTA, countdown_target, is_active toggle
-- Delete slide capability
-- Preview of each slide inline
+### Admin Panel
+- **AdminWallets.tsx**: New page showing all user wallets with balances, search by user, and ability to manually credit/debit a user's wallet (e.g., refunds, bonuses)
+- Add "Wallets" nav item to `AdminSidebar.tsx`
+- Add route in `App.tsx` under `/admin/wallets`
 
-### Site Settings (`/admin/settings`) — `AdminSettings.tsx`
-- Key-value editor for `site_settings` table
-- Pre-populated keys: site_name, site_description, contact_email, contact_phone, social links, maintenance_mode
-- Form-based editing with save functionality
+### Student Dashboard  
+- **WalletPage.tsx**: Add "Pay with Wallet" option awareness, show pending credits from referrals
+- Auto-create wallet on first visit using `ensure_wallet`
 
-### Activity Log (`/admin/activity`) — `AdminActivity.tsx`
-- Paginated table from `admin_activity_log`
-- Columns: admin name, action, target, timestamp, details
+### Instructor Portal
+- **InstructorWallet.tsx**: New page showing instructor earnings wallet, revenue share credits, and withdrawal requests
+- Add "Wallet" nav item to `InstructorSidebar.tsx`
+
+### Checkout Integration
+- **Checkout.tsx**: Add wallet payment option — if balance >= total, allow full wallet payment; otherwise show partial wallet + bKash/Nagad option
 
 ---
 
-## 4. Routing & Navigation Updates
+## 3. Advanced Customization System (WordPress-like)
 
-**`src/App.tsx`** — Add nested `/admin` routes:
-```
-/admin → AdminDashboard
-/admin/users → AdminUsers
-/admin/courses → AdminCourses
-/admin/hero-slides → AdminHeroSlides
-/admin/settings → AdminSettings
-/admin/activity → AdminActivity
-```
+**Current state**: `site_settings` table exists with basic key-value pairs. `AdminSettings.tsx` has 7 hardcoded fields.
 
-**`src/components/layout/Header.tsx`** — Add "Admin" link visible to admin/super_admin roles (similar to existing Instructor link).
+**Changes**:
 
----
+### Database (migrations)
+- Create `pages` table: `id, title, slug, content (jsonb), status (draft/published), template, meta_title, meta_description, author_id, created_at, updated_at, sort_order`
+- Create `menus` table: `id, name, location (header/footer/sidebar), items (jsonb array of {label, url, icon, children}), created_at`
+- Create `media_library` table: `id, file_url, file_name, file_type, file_size, alt_text, uploaded_by, created_at`
+- Expand `site_settings` with keys for: `logo_url`, `favicon_url`, `primary_color`, `accent_color`, `footer_text`, `custom_css`, `custom_header_scripts`, `google_analytics_id`, `header_announcement`
 
-## 5. Files to Create/Modify
+### Admin Pages
+- **AdminAppearance.tsx**: Theme customizer with live preview — colors (primary, accent, background), logo upload, favicon, custom CSS editor
+- **AdminMenus.tsx**: Drag-and-drop menu builder for header and footer navigation — add/remove/reorder links with nested children support
+- **AdminMedia.tsx**: Media library with image upload to Supabase Storage, grid/list view, search, copy URL, delete
+- Expand **AdminSettings.tsx**: Add sections for SEO defaults, analytics, scripts, announcements, social links
 
-**New files (~8):**
-- `src/pages/admin/AdminLayout.tsx`
-- `src/pages/admin/AdminDashboard.tsx`
-- `src/pages/admin/AdminUsers.tsx`
-- `src/pages/admin/AdminCourses.tsx`
-- `src/pages/admin/AdminHeroSlides.tsx`
-- `src/pages/admin/AdminSettings.tsx`
-- `src/pages/admin/AdminActivity.tsx`
-- `src/components/layout/AdminSidebar.tsx`
-
-**Modified files:**
-- `src/App.tsx` — admin routes
-- `src/components/layout/Header.tsx` — admin nav link
-- Migration for `admin_activity_log` table
+### Frontend Integration
+- Create `useSettings()` hook that fetches all `site_settings` and caches them
+- Apply dynamic logo, colors, and announcement bar from settings
+- Render menus from the `menus` table in Header and Footer
 
 ---
 
-## Technical Notes
-- All admin pages protected by role check in AdminLayout (admin/super_admin only)
-- User management queries `user_profiles` joined with `user_roles` via separate queries
-- Course approval updates `review_status` and optionally `is_published`
-- Hero slide editor uses `hero_slides` table already in the schema
-- Analytics use aggregate Supabase queries (count, sum) on existing tables
+## 4. Content Management System (WordPress-like)
+
+**Changes**:
+
+### Page Builder
+- **AdminPages.tsx**: List all pages with status, create/edit/delete. Each page has a block-based content editor.
+- **PageEditor.tsx**: Block-based editor supporting:
+  - **Text blocks**: Rich text with headings, bold, lists (using a simple markdown or contenteditable approach)
+  - **Image blocks**: Upload or select from media library
+  - **Video blocks**: Embed YouTube/Vimeo
+  - **Button blocks**: CTA with customizable text, link, and style
+  - **Columns blocks**: 2 or 3 column layouts
+  - **Spacer blocks**: Adjustable spacing
+  - **HTML blocks**: Raw HTML for advanced users
+- Drag-and-drop block reordering
+- Live preview panel
+- SEO fields (meta title, description, OG image) per page
+
+### Blog/Posts System
+- Create `posts` table: `id, title, slug, content (jsonb), excerpt, featured_image_url, category, tags (text[]), status, author_id, published_at, created_at`
+- **AdminPosts.tsx**: CRUD for blog posts with the same block editor
+- **BlogList.tsx** + **BlogPost.tsx**: Public pages for viewing posts
+
+### Dynamic Page Rendering
+- **DynamicPage.tsx**: Renders any page from the `pages` table by slug
+- **BlockRenderer.tsx**: Component that takes JSON blocks and renders them as React components
+- Add catch-all route `/:slug` before the 404 route that tries to load a dynamic page
+
+### Routes & Navigation
+- Add admin routes: `/admin/pages`, `/admin/pages/new`, `/admin/pages/:id`, `/admin/posts`, `/admin/media`, `/admin/menus`, `/admin/appearance`
+- Add sidebar items to `AdminSidebar.tsx`: Pages, Posts, Media, Menus, Appearance
+- Add public routes: `/blog`, `/blog/:slug`, `/:slug` (dynamic pages)
+
+---
+
+## Technical Details
+
+### File Changes Summary
+| Area | Files |
+|------|-------|
+| Cart fix | `CartPage.tsx`, `CourseCatalog.tsx`, `cartStore.ts` |
+| Wallet | New migration, `AdminWallets.tsx`, `InstructorWallet.tsx`, update `WalletPage.tsx`, `Checkout.tsx`, `AdminSidebar.tsx`, `InstructorSidebar.tsx`, `App.tsx` |
+| Customization | New migration (menus, media_library), `AdminAppearance.tsx`, `AdminMenus.tsx`, `AdminMedia.tsx`, update `AdminSettings.tsx`, `AdminSidebar.tsx`, `Header.tsx`, `Footer.tsx`, `useSettings.ts` hook |
+| CMS | New migration (pages, posts), `AdminPages.tsx`, `PageEditor.tsx`, `BlockRenderer.tsx`, `DynamicPage.tsx`, `AdminPosts.tsx`, `BlogList.tsx`, `BlogPost.tsx`, `App.tsx`, `AdminSidebar.tsx` |
+
+### Implementation Order
+1. Cart design fix (quick win)
+2. Wallet system (database + admin + student + instructor)
+3. Media library + Settings expansion (foundation for CMS)
+4. Menu builder + Appearance customizer
+5. Page builder with block editor
+6. Blog/Posts system
+
+This is a large scope. I recommend implementing in phases — starting with items 1-2 in this session, then 3-5 in follow-up sessions.
 
