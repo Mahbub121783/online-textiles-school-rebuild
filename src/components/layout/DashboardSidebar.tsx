@@ -1,4 +1,4 @@
-import { BookOpen, LayoutDashboard, Library, Wallet, Settings, LogOut } from 'lucide-react';
+import { BookOpen, LayoutDashboard, Library, Wallet, Settings, LogOut, FileQuestion, ClipboardList, Award, Users } from 'lucide-react';
 import { NavLink } from '@/components/NavLink';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
@@ -20,6 +20,10 @@ const navItems = [
   { title: 'Overview', url: '/dashboard', icon: LayoutDashboard },
   { title: 'My Courses', url: '/dashboard/courses', icon: BookOpen },
   { title: 'My eBooks', url: '/dashboard/ebooks', icon: Library },
+  { title: 'Quizzes', url: '/dashboard/quizzes', icon: FileQuestion },
+  { title: 'Assignments', url: '/dashboard/assignments', icon: ClipboardList },
+  { title: 'Certificates', url: '/dashboard/certificates', icon: Award },
+  { title: 'Referrals', url: '/dashboard/referrals', icon: Users },
   { title: 'Wallet', url: '/dashboard/wallet', icon: Wallet },
   { title: 'Settings', url: '/dashboard/settings', icon: Settings },
 ];
