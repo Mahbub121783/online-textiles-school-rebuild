@@ -105,7 +105,7 @@ const Header = () => {
             <div className="hidden md:flex items-center gap-2">
               <Button variant="ghost" size="sm" onClick={() => navigate('/dashboard')}>
                 <User className="h-4 w-4 mr-1" />
-                Profile
+                Dashboard
               </Button>
               <Button variant="ghost" size="icon" onClick={signOut}><LogOut className="h-4 w-4" /></Button>
             </div>
