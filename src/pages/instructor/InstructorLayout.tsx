@@ -2,9 +2,11 @@ import { Outlet, Navigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { InstructorSidebar } from '@/components/layout/InstructorSidebar';
+import { useInstructorRealtime } from '@/hooks/useRealtime';
 
 const InstructorLayout = () => {
   const { user, roles, loading } = useAuth();
+  useInstructorRealtime();
 
   if (loading) {
     return (
@@ -38,7 +40,9 @@ const InstructorLayout = () => {
             <h1 className="font-heading font-bold text-lg text-foreground">Instructor Portal</h1>
           </header>
           <main className="flex-1 p-4 md:p-6 overflow-auto">
-            <Outlet />
+            <div className="animate-in fade-in duration-200">
+              <Outlet />
+            </div>
           </main>
         </div>
       </div>
