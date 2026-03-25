@@ -54,8 +54,8 @@ const AdminCourses = () => {
 
   const statusBadge = (status: string) => {
     switch (status) {
-      case 'approved': return <Badge className="bg-green-600 text-white">Approved</Badge>;
-      case 'pending': return <Badge variant="secondary" className="text-yellow-700 bg-yellow-100">Pending</Badge>;
+      case 'approved': return <Badge variant="default">Approved</Badge>;
+      case 'pending': return <Badge variant="secondary">Pending</Badge>;
       case 'rejected': return <Badge variant="destructive">Rejected</Badge>;
       default: return <Badge variant="outline">{status}</Badge>;
     }
