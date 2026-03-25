@@ -11,6 +11,7 @@ import { Save, Sun, Moon, Monitor } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
 
 const SettingsPage = () => {
+  const { theme, setTheme } = useTheme();
   const { user, profile } = useAuth();
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
