@@ -187,12 +187,40 @@ const Checkout = () => {
         }
       }
 
+      // Wallet payment
+      if (paymentMethod === 'wallet' && total > 0) {
+        if (walletBalance < total) {
+          toast.error('Insufficient wallet balance');
+          setSubmitting(false);
+          return;
+        }
+        const { error: debitError } = await supabase.rpc('debit_wallet' as any, {
+          _user_id: user.id,
+          _amount: total,
+          _description: `Payment for order ${orderId}`,
+          _reference_id: orderId,
+        });
+        if (debitError) throw debitError;
+
+        await supabase.from('orders').update({ status: 'completed' } as any).eq('id', orderId);
+        await supabase.from('invoices' as any).update({ payment_status: 'paid', paid_at: new Date().toISOString() }).eq('order_id', orderId);
+
+        for (const item of items) {
+          if (item.type === 'course') {
+            await supabase.from('enrollments').upsert({
+              user_id: user.id,
+              course_id: item.id,
+              payment_id: orderId,
+            }, { onConflict: 'user_id,course_id' } as any);
+          }
+        }
+      }
+
       // Free order or manual payment
       if (total === 0) {
         await supabase.from('orders').update({ status: 'completed' } as any).eq('id', orderId);
         await supabase.from('invoices' as any).update({ payment_status: 'paid', paid_at: new Date().toISOString() }).eq('order_id', orderId);
 
-        // Auto-enroll for free orders
         for (const item of items) {
           if (item.type === 'course') {
             await supabase.from('enrollments').upsert({
