@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useCartStore } from '@/stores/cartStore';
+import SEOHead from '@/components/SEOHead';
 import UtilityBar from '@/components/layout/UtilityBar';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
@@ -53,6 +54,23 @@ const CourseDetail = () => {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <SEOHead
+        title={COURSE.title}
+        description={COURSE.shortDescription}
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'Course',
+          name: COURSE.title,
+          description: COURSE.shortDescription,
+          provider: { '@type': 'EducationalOrganization', name: 'Online Textile School' },
+          instructor: { '@type': 'Person', name: COURSE.instructor },
+          aggregateRating: { '@type': 'AggregateRating', ratingValue: COURSE.rating, reviewCount: COURSE.ratingCount, bestRating: 5 },
+          offers: { '@type': 'Offer', price: finalPrice, priceCurrency: 'BDT', availability: 'https://schema.org/InStock' },
+          courseMode: 'Online',
+          inLanguage: COURSE.language,
+          hasCourseInstance: { '@type': 'CourseInstance', courseMode: 'Online' },
+        }}
+      />
       <UtilityBar />
       <Header />
       <main className="flex-1 pb-14 lg:pb-0">
