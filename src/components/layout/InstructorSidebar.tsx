@@ -23,6 +23,7 @@ const navItems = [
   { title: 'Quizzes', url: '/instructor/quizzes', icon: FileQuestion },
   { title: 'Assignments', url: '/instructor/assignments', icon: ClipboardList },
   { title: 'Revenue', url: '/instructor/revenue', icon: DollarSign },
+  { title: 'Wallet', url: '/instructor/wallet', icon: Wallet },
   { title: 'Students', url: '/instructor/students', icon: GraduationCap },
 ];
 

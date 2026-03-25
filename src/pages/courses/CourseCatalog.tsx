@@ -160,8 +160,8 @@ const CourseCatalog = () => {
                   return (
                     <div key={course.id} className="group bg-card border rounded-lg overflow-hidden hover:shadow-lg transition-all hover:-translate-y-1">
                       <div className="relative aspect-video bg-secondary">
-                        <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center"><span className="text-3xl opacity-30">🧵</span></div>
-                        {course.badge && <Badge className={`absolute top-2 left-2 text-xs ${course.badge === 'Bestseller' ? 'bg-accent text-accent-foreground' : course.badge === 'Free' ? 'bg-success text-white' : 'bg-primary text-primary-foreground'}`}>{course.badge}</Badge>}
+                        <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center"><span className="text-3xl opacity-30">📚</span></div>
+                        {course.badge && <Badge className={`absolute top-2 left-2 text-xs ${course.badge === 'Bestseller' ? 'bg-accent text-accent-foreground' : course.badge === 'Free' ? 'bg-primary text-primary-foreground' : 'bg-primary text-primary-foreground'}`}>{course.badge}</Badge>}
                       </div>
                       <div className="p-4 space-y-2">
                         <p className="text-xs text-muted-foreground">{course.category}</p>

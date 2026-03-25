@@ -44,8 +44,12 @@ const CartPage = () => {
             <div className="flex-1 space-y-3">
               {items.map((item) => (
                 <div key={item.id} className="flex items-center gap-4 bg-card border rounded-lg p-4">
-                  <div className="w-20 h-14 bg-secondary rounded flex items-center justify-center shrink-0">
-                    <span className="text-xl opacity-40">{item.type === 'course' ? '🧵' : '📚'}</span>
+                  <div className="w-20 h-14 bg-secondary rounded overflow-hidden flex items-center justify-center shrink-0">
+                    {item.thumbnail_url ? (
+                      <img src={item.thumbnail_url} alt={item.title} className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="text-xl opacity-40">{item.type === 'course' ? '📚' : '📖'}</span>
+                    )}
                   </div>
                   <div className="flex-1 min-w-0">
                     <h3 className="font-heading font-semibold text-sm truncate">{item.title}</h3>
