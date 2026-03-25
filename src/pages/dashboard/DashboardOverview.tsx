@@ -1,12 +1,34 @@
-import { BookOpen, Award, Wallet, TrendingUp } from 'lucide-react';
+import { BookOpen, Award, Wallet, TrendingUp, Users, FileQuestion } from 'lucide-react';
 import { useEnrollments, useWallet } from '@/hooks/useEnrollments';
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 
 const DashboardOverview = () => {
+  const { user } = useAuth();
   const { data: enrollments = [], isLoading: loadingE } = useEnrollments();
   const { data: wallet, isLoading: loadingW } = useWallet();
   const navigate = useNavigate();
+
+  const { data: certificates = [] } = useQuery({
+    queryKey: ['cert-count', user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data } = await supabase.from('certificates').select('id').eq('user_id', user!.id);
+      return data ?? [];
+    },
+  });
+
+  const { data: referrals = [] } = useQuery({
+    queryKey: ['referral-count', user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data } = await supabase.from('referral_rewards').select('id').eq('referrer_id', user!.id);
+      return data ?? [];
+    },
+  });
 
   const completedCount = enrollments.filter((e: any) => e.completed_at).length;
   const avgProgress = enrollments.length
@@ -14,10 +36,12 @@ const DashboardOverview = () => {
     : 0;
 
   const stats = [
-    { label: 'Enrolled Courses', value: enrollments.length, icon: BookOpen, color: 'text-primary' },
-    { label: 'Completed', value: completedCount, icon: Award, color: 'text-green-600' },
-    { label: 'Avg. Progress', value: `${avgProgress}%`, icon: TrendingUp, color: 'text-blue-600' },
-    { label: 'Wallet Balance', value: `৳${wallet?.balance ?? 0}`, icon: Wallet, color: 'text-accent' },
+    { label: 'Enrolled Courses', value: enrollments.length, icon: BookOpen, color: 'text-primary', link: '/dashboard/courses' },
+    { label: 'Certificates', value: certificates.length, icon: Award, color: 'text-accent', link: '/dashboard/certificates' },
+    { label: 'Avg. Progress', value: `${avgProgress}%`, icon: TrendingUp, color: 'text-primary', link: '/dashboard/courses' },
+    { label: 'Wallet Balance', value: `৳${wallet?.balance ?? 0}`, icon: Wallet, color: 'text-primary', link: '/dashboard/wallet' },
+    { label: 'Referrals', value: referrals.length, icon: Users, color: 'text-primary', link: '/dashboard/referrals' },
+    { label: 'Completed', value: completedCount, icon: FileQuestion, color: 'text-accent', link: '/dashboard/courses' },
   ];
 
   if (loadingE || loadingW) {
@@ -28,9 +52,13 @@ const DashboardOverview = () => {
     <div className="space-y-6">
       <h2 className="font-heading text-2xl font-bold">Welcome back!</h2>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
         {stats.map((s) => (
-          <div key={s.label} className="bg-card border rounded-xl p-4 md:p-5">
+          <div
+            key={s.label}
+            className="bg-card border rounded-xl p-4 md:p-5 cursor-pointer hover:shadow-md transition-shadow"
+            onClick={() => navigate(s.link)}
+          >
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center">
                 <s.icon className={`h-5 w-5 ${s.color}`} />
