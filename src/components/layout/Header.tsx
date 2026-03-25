@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search, ShoppingCart, Menu, X, ChevronDown, User, LogOut, GraduationCap, Shield } from 'lucide-react';
+import ThemeToggle from '@/components/ThemeToggle';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/useAuth';
@@ -86,6 +87,8 @@ const Header = () => {
               <Button variant="ghost" size="icon" onClick={() => setSearchOpen(true)}><Search className="h-4 w-4" /></Button>
             )}
           </div>
+
+          <ThemeToggle />
 
           <Link to="/cart" className="relative">
             <Button variant="ghost" size="icon">
