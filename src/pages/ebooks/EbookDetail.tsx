@@ -1,0 +1,161 @@
+import { useParams, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/useAuth';
+import { useCartStore } from '@/stores/cartStore';
+import { Button } from '@/components/ui/button';
+import { ShoppingCart, BookOpen, ArrowLeft } from 'lucide-react';
+import UtilityBar from '@/components/layout/UtilityBar';
+import Header from '@/components/layout/Header';
+import Footer from '@/components/layout/Footer';
+import BottomNav from '@/components/layout/BottomNav';
+import { toast } from '@/hooks/use-toast';
+
+const EbookDetail = () => {
+  const { slug } = useParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { addItem, items } = useCartStore();
+
+  const { data: ebook, isLoading } = useQuery({
+    queryKey: ['ebook', slug],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('ebooks')
+        .select('*, categories(name)')
+        .eq('slug', slug!)
+        .single();
+      return data;
+    },
+    enabled: !!slug,
+  });
+
+  // Check if user purchased this ebook
+  const { data: isPurchased } = useQuery({
+    queryKey: ['ebook-purchased', ebook?.id, user?.id],
+    enabled: !!ebook?.id && !!user,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('order_items')
+        .select('id, orders!inner(user_id, status)')
+        .eq('item_type', 'ebook')
+        .eq('item_id', ebook!.id)
+        .eq('orders.user_id', user!.id)
+        .eq('orders.status', 'completed')
+        .maybeSingle();
+      return !!data;
+    },
+  });
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <UtilityBar /><Header />
+        <main className="flex-1 flex items-center justify-center"><div className="animate-pulse">Loading...</div></main>
+        <Footer /><BottomNav />
+      </div>
+    );
+  }
+
+  if (!ebook) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <UtilityBar /><Header />
+        <main className="flex-1 flex items-center justify-center"><p>eBook not found.</p></main>
+        <Footer /><BottomNav />
+      </div>
+    );
+  }
+
+  const price = ebook.discount_price ?? ebook.price;
+  const inCart = items.some((i) => i.id === ebook.id);
+
+  const handleAddToCart = () => {
+    addItem({
+      id: ebook.id,
+      type: 'ebook',
+      title: ebook.title,
+      price: ebook.price || 0,
+      discount_price: ebook.discount_price,
+      thumbnail_url: ebook.cover_url,
+      instructor_name: ebook.author,
+    });
+    toast({ title: 'Added to cart', description: ebook.title });
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <UtilityBar /><Header />
+      <main className="flex-1 pb-14 lg:pb-0">
+        <div className="container py-6">
+          <Button variant="ghost" className="mb-4" onClick={() => navigate('/ebooks')}>
+            <ArrowLeft className="h-4 w-4 mr-2" /> Back to eBooks
+          </Button>
+
+          <div className="flex flex-col md:flex-row gap-8">
+            {/* Cover */}
+            <div className="w-full md:w-80 shrink-0">
+              <div className="aspect-[3/4] bg-muted rounded-xl overflow-hidden">
+                <img src={ebook.cover_url || '/placeholder.svg'} alt={ebook.title} className="w-full h-full object-cover" />
+              </div>
+            </div>
+
+            {/* Details */}
+            <div className="flex-1 space-y-4">
+              {ebook.categories?.name && (
+                <span className="text-xs bg-secondary text-secondary-foreground px-2.5 py-1 rounded-full font-medium">
+                  {ebook.categories.name}
+                </span>
+              )}
+              <h1 className="font-heading text-3xl font-bold">{ebook.title}</h1>
+              {ebook.author && <p className="text-muted-foreground">by <span className="font-medium text-foreground">{ebook.author}</span></p>}
+              {ebook.page_count && <p className="text-sm text-muted-foreground">{ebook.page_count} pages</p>}
+
+              <div className="flex items-baseline gap-3">
+                <span className="font-heading text-3xl font-bold text-primary">৳{price}</span>
+                {ebook.discount_price && (
+                  <span className="text-lg text-muted-foreground line-through">৳{ebook.price}</span>
+                )}
+              </div>
+
+              {isPurchased ? (
+                <div className="space-y-3">
+                  <Button size="lg" className="bg-accent hover:bg-accent-hover text-accent-foreground gap-2">
+                    <BookOpen className="h-5 w-5" /> Read Now
+                  </Button>
+                  {ebook.file_url && (
+                    <div className="mt-4 border rounded-xl overflow-hidden" style={{ height: '600px' }}>
+                      <iframe src={ebook.file_url} className="w-full h-full" title={ebook.title} />
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="flex gap-3">
+                  <Button
+                    size="lg"
+                    className="bg-accent hover:bg-accent-hover text-accent-foreground gap-2"
+                    onClick={handleAddToCart}
+                    disabled={inCart}
+                  >
+                    <ShoppingCart className="h-5 w-5" />
+                    {inCart ? 'In Cart' : 'Add to Cart'}
+                  </Button>
+                </div>
+              )}
+
+              {ebook.description && (
+                <div className="pt-4 border-t">
+                  <h3 className="font-heading font-bold mb-2">Description</h3>
+                  <p className="text-muted-foreground leading-relaxed whitespace-pre-line">{ebook.description}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </main>
+      <Footer /><BottomNav />
+    </div>
+  );
+};
+
+export default EbookDetail;
