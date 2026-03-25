@@ -14,7 +14,8 @@ import UtilityBar from '@/components/layout/UtilityBar';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import BottomNav from '@/components/layout/BottomNav';
-import { Tag, CreditCard, Smartphone, Loader2 } from 'lucide-react';
+import { Tag, CreditCard, Smartphone, Loader2, Wallet } from 'lucide-react';
+import { useWallet } from '@/hooks/useEnrollments';
 
 const Checkout = () => {
   const { items, getTotal, clearCart } = useCartStore();
