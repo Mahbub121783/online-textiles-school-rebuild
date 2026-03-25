@@ -240,6 +240,103 @@ export type Database = {
           },
         ]
       }
+      coupon_usages: {
+        Row: {
+          coupon_id: string | null
+          id: string
+          order_id: string | null
+          used_at: string | null
+          user_id: string | null
+        }
+        Insert: {
+          coupon_id?: string | null
+          id?: string
+          order_id?: string | null
+          used_at?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          coupon_id?: string | null
+          id?: string
+          order_id?: string | null
+          used_at?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coupon_usages_coupon_id_fkey"
+            columns: ["coupon_id"]
+            isOneToOne: false
+            referencedRelation: "coupons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "coupon_usages_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "coupon_usages_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      coupons: {
+        Row: {
+          applicable_to: string | null
+          code: string
+          created_at: string | null
+          description: string | null
+          discount_type: string
+          discount_value: number
+          id: string
+          is_active: boolean | null
+          max_discount_amount: number | null
+          min_order_amount: number | null
+          usage_limit: number | null
+          used_count: number | null
+          valid_from: string | null
+          valid_until: string | null
+        }
+        Insert: {
+          applicable_to?: string | null
+          code: string
+          created_at?: string | null
+          description?: string | null
+          discount_type?: string
+          discount_value?: number
+          id?: string
+          is_active?: boolean | null
+          max_discount_amount?: number | null
+          min_order_amount?: number | null
+          usage_limit?: number | null
+          used_count?: number | null
+          valid_from?: string | null
+          valid_until?: string | null
+        }
+        Update: {
+          applicable_to?: string | null
+          code?: string
+          created_at?: string | null
+          description?: string | null
+          discount_type?: string
+          discount_value?: number
+          id?: string
+          is_active?: boolean | null
+          max_discount_amount?: number | null
+          min_order_amount?: number | null
+          usage_limit?: number | null
+          used_count?: number | null
+          valid_from?: string | null
+          valid_until?: string | null
+        }
+        Relationships: []
+      }
       course_sections: {
         Row: {
           course_id: string
@@ -526,6 +623,78 @@ export type Database = {
         }
         Relationships: []
       }
+      invoices: {
+        Row: {
+          billing_district: string | null
+          billing_email: string | null
+          billing_name: string | null
+          billing_phone: string | null
+          coupon_code: string | null
+          created_at: string | null
+          discount_amount: number | null
+          id: string
+          invoice_number: string
+          order_id: string | null
+          paid_at: string | null
+          payment_method: string | null
+          payment_status: string | null
+          subtotal: number
+          total: number
+          user_id: string
+        }
+        Insert: {
+          billing_district?: string | null
+          billing_email?: string | null
+          billing_name?: string | null
+          billing_phone?: string | null
+          coupon_code?: string | null
+          created_at?: string | null
+          discount_amount?: number | null
+          id?: string
+          invoice_number: string
+          order_id?: string | null
+          paid_at?: string | null
+          payment_method?: string | null
+          payment_status?: string | null
+          subtotal?: number
+          total?: number
+          user_id: string
+        }
+        Update: {
+          billing_district?: string | null
+          billing_email?: string | null
+          billing_name?: string | null
+          billing_phone?: string | null
+          coupon_code?: string | null
+          created_at?: string | null
+          discount_amount?: number | null
+          id?: string
+          invoice_number?: string
+          order_id?: string | null
+          paid_at?: string | null
+          payment_method?: string | null
+          payment_status?: string | null
+          subtotal?: number
+          total?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoices_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lesson_progress: {
         Row: {
           completed: boolean | null
@@ -655,25 +824,34 @@ export type Database = {
       }
       orders: {
         Row: {
+          coupon_code: string | null
           created_at: string | null
+          discount_amount: number | null
           id: string
           payment_method: string | null
+          payment_reference: string | null
           status: string | null
           total: number
           user_id: string
         }
         Insert: {
+          coupon_code?: string | null
           created_at?: string | null
+          discount_amount?: number | null
           id?: string
           payment_method?: string | null
+          payment_reference?: string | null
           status?: string | null
           total?: number
           user_id: string
         }
         Update: {
+          coupon_code?: string | null
           created_at?: string | null
+          discount_amount?: number | null
           id?: string
           payment_method?: string | null
+          payment_reference?: string | null
           status?: string | null
           total?: number
           user_id?: string
