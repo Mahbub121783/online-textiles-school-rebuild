@@ -24,6 +24,7 @@ import QuizzesPage from "./pages/dashboard/QuizzesPage";
 import AssignmentsPage from "./pages/dashboard/AssignmentsPage";
 import CertificatesPage from "./pages/dashboard/CertificatesPage";
 import ReferralsPage from "./pages/dashboard/ReferralsPage";
+import InvoicesPage from "./pages/dashboard/InvoicesPage";
 import InstructorLayout from "./pages/instructor/InstructorLayout";
 import InstructorDashboard from "./pages/instructor/InstructorDashboard";
 import InstructorCourses from "./pages/instructor/InstructorCourses";
@@ -39,11 +40,14 @@ import AdminCourses from "./pages/admin/AdminCourses";
 import AdminHeroSlides from "./pages/admin/AdminHeroSlides";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminActivity from "./pages/admin/AdminActivity";
+import AdminCoupons from "./pages/admin/AdminCoupons";
 import LessonPlayer from "./pages/learn/LessonPlayer";
 import QuizPlayer from "./pages/quiz/QuizPlayer";
 import AssignmentSubmit from "./pages/assignment/AssignmentSubmit";
 import EbookCatalog from "./pages/ebooks/EbookCatalog";
 import EbookDetail from "./pages/ebooks/EbookDetail";
+import PaymentSuccess from "./pages/payment/PaymentSuccess";
+import PaymentCancel from "./pages/payment/PaymentCancel";
 
 const queryClient = new QueryClient();
 
@@ -62,6 +66,8 @@ const App = () => (
             <Route path="/ebooks/:slug" element={<EbookDetail />} />
             <Route path="/cart" element={<CartPage />} />
             <Route path="/checkout" element={<Checkout />} />
+            <Route path="/payment/success" element={<PaymentSuccess />} />
+            <Route path="/payment/cancel" element={<PaymentCancel />} />
             <Route path="/auth/login" element={<Login />} />
             <Route path="/auth/register" element={<Register />} />
             <Route path="/auth/forgot-password" element={<ForgotPassword />} />
@@ -75,6 +81,7 @@ const App = () => (
               <Route path="quizzes" element={<QuizzesPage />} />
               <Route path="assignments" element={<AssignmentsPage />} />
               <Route path="certificates" element={<CertificatesPage />} />
+              <Route path="invoices" element={<InvoicesPage />} />
               <Route path="referrals" element={<ReferralsPage />} />
               <Route path="wallet" element={<WalletPage />} />
               <Route path="settings" element={<SettingsPage />} />
@@ -95,6 +102,7 @@ const App = () => (
               <Route index element={<AdminDashboard />} />
               <Route path="users" element={<AdminUsers />} />
               <Route path="courses" element={<AdminCourses />} />
+              <Route path="coupons" element={<AdminCoupons />} />
               <Route path="hero-slides" element={<AdminHeroSlides />} />
               <Route path="settings" element={<AdminSettings />} />
               <Route path="activity" element={<AdminActivity />} />

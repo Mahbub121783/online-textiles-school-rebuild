@@ -20,6 +20,7 @@ const navItems = [
   { title: 'Dashboard', url: '/admin', icon: LayoutDashboard },
   { title: 'Users', url: '/admin/users', icon: Users },
   { title: 'Courses', url: '/admin/courses', icon: BookOpen },
+  { title: 'Coupons', url: '/admin/coupons', icon: Tag },
   { title: 'Hero Slides', url: '/admin/hero-slides', icon: Image },
   { title: 'Site Settings', url: '/admin/settings', icon: Settings },
   { title: 'Activity Log', url: '/admin/activity', icon: Activity },
