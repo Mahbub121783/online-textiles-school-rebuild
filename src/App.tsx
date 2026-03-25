@@ -24,6 +24,14 @@ import QuizzesPage from "./pages/dashboard/QuizzesPage";
 import AssignmentsPage from "./pages/dashboard/AssignmentsPage";
 import CertificatesPage from "./pages/dashboard/CertificatesPage";
 import ReferralsPage from "./pages/dashboard/ReferralsPage";
+import InstructorLayout from "./pages/instructor/InstructorLayout";
+import InstructorDashboard from "./pages/instructor/InstructorDashboard";
+import InstructorCourses from "./pages/instructor/InstructorCourses";
+import CourseBuilder from "./pages/instructor/CourseBuilder";
+import InstructorQuizzes from "./pages/instructor/InstructorQuizzes";
+import InstructorAssignments from "./pages/instructor/InstructorAssignments";
+import RevenueDashboard from "./pages/instructor/RevenueDashboard";
+import InstructorStudents from "./pages/instructor/InstructorStudents";
 import LessonPlayer from "./pages/learn/LessonPlayer";
 import QuizPlayer from "./pages/quiz/QuizPlayer";
 import AssignmentSubmit from "./pages/assignment/AssignmentSubmit";
@@ -52,6 +60,7 @@ const App = () => (
             <Route path="/auth/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/profile" element={<Navigate to="/dashboard" replace />} />
+            {/* Student Dashboard */}
             <Route path="/dashboard" element={<DashboardLayout />}>
               <Route index element={<DashboardOverview />} />
               <Route path="courses" element={<MyCourses />} />
@@ -62,6 +71,17 @@ const App = () => (
               <Route path="referrals" element={<ReferralsPage />} />
               <Route path="wallet" element={<WalletPage />} />
               <Route path="settings" element={<SettingsPage />} />
+            </Route>
+            {/* Instructor Portal */}
+            <Route path="/instructor" element={<InstructorLayout />}>
+              <Route index element={<InstructorDashboard />} />
+              <Route path="courses" element={<InstructorCourses />} />
+              <Route path="courses/new" element={<CourseBuilder />} />
+              <Route path="courses/:courseId" element={<CourseBuilder />} />
+              <Route path="quizzes" element={<InstructorQuizzes />} />
+              <Route path="assignments" element={<InstructorAssignments />} />
+              <Route path="revenue" element={<RevenueDashboard />} />
+              <Route path="students" element={<InstructorStudents />} />
             </Route>
             <Route path="/learn/:courseSlug/:lessonId" element={<LessonPlayer />} />
             <Route path="/quiz/:quizId" element={<QuizPlayer />} />

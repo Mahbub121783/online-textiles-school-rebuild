@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Search, ShoppingCart, Menu, X, ChevronDown, User, LogOut } from 'lucide-react';
+import { Search, ShoppingCart, Menu, X, ChevronDown, User, LogOut, GraduationCap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/useAuth';
@@ -13,9 +13,11 @@ const Header = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [megaMenuOpen, setMegaMenuOpen] = useState(false);
-  const { user, signOut } = useAuth();
+  const { user, roles, signOut } = useAuth();
   const itemCount = useCartStore((s) => s.getItemCount());
   const navigate = useNavigate();
+
+  const isInstructor = roles.includes('instructor') || roles.includes('admin') || roles.includes('super_admin');
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 10);
@@ -36,7 +38,6 @@ const Header = () => {
   return (
     <header className={`sticky top-0 z-50 w-full transition-all duration-300 ${scrolled ? 'bg-background/95 backdrop-blur-md shadow-md' : 'bg-background'}`}>
       <div className="container flex items-center justify-between h-16 md:h-[72px]">
-        {/* Logo */}
         <Link to="/" className="flex items-center gap-2 shrink-0">
           <img src={OTSLogo} alt="Online Textile School" className="h-10 w-10 md:h-12 md:w-12 object-contain" />
           <span className="hidden sm:block font-heading font-bold text-lg text-primary">
@@ -44,7 +45,6 @@ const Header = () => {
           </span>
         </Link>
 
-        {/* Desktop Nav */}
         <nav className="hidden lg:flex items-center gap-1">
           {navLinks.map((link) => (
             <div key={link.label} className="relative" onMouseEnter={() => link.hasMega && setMegaMenuOpen(true)} onMouseLeave={() => link.hasMega && setMegaMenuOpen(false)}>
@@ -74,9 +74,7 @@ const Header = () => {
           ))}
         </nav>
 
-        {/* Right side */}
         <div className="flex items-center gap-2">
-          {/* Search */}
           <div className="hidden md:flex items-center">
             {searchOpen ? (
               <div className="flex items-center gap-1 animate-slide-in">
@@ -88,7 +86,6 @@ const Header = () => {
             )}
           </div>
 
-          {/* Cart */}
           <Link to="/cart" className="relative">
             <Button variant="ghost" size="icon">
               <ShoppingCart className="h-5 w-5" />
@@ -100,9 +97,14 @@ const Header = () => {
             </Button>
           </Link>
 
-          {/* Auth */}
           {user ? (
-            <div className="hidden md:flex items-center gap-2">
+            <div className="hidden md:flex items-center gap-1">
+              {isInstructor && (
+                <Button variant="ghost" size="sm" onClick={() => navigate('/instructor')}>
+                  <GraduationCap className="h-4 w-4 mr-1" />
+                  Instructor
+                </Button>
+              )}
               <Button variant="ghost" size="sm" onClick={() => navigate('/dashboard')}>
                 <User className="h-4 w-4 mr-1" />
                 Dashboard
@@ -116,14 +118,12 @@ const Header = () => {
             </div>
           )}
 
-          {/* Mobile menu toggle */}
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
             {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </Button>
         </div>
       </div>
 
-      {/* Mobile Menu */}
       {mobileMenuOpen && (
         <div className="lg:hidden border-t bg-background animate-fade-in">
           <div className="container py-4 space-y-2">
@@ -136,6 +136,11 @@ const Header = () => {
             <div className="border-t pt-3 mt-3 space-y-2">
               {user ? (
                 <>
+                  {isInstructor && (
+                    <Button variant="outline" className="w-full" onClick={() => { navigate('/instructor'); setMobileMenuOpen(false); }}>
+                      <GraduationCap className="h-4 w-4 mr-2" /> Instructor Portal
+                    </Button>
+                  )}
                   <Button variant="outline" className="w-full" onClick={() => { navigate('/dashboard'); setMobileMenuOpen(false); }}>Dashboard</Button>
                   <Button variant="ghost" className="w-full" onClick={() => { signOut(); setMobileMenuOpen(false); }}>Sign Out</Button>
                 </>
