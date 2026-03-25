@@ -114,6 +114,30 @@ const SettingsPage = () => {
       </div>
 
       <div className="bg-card border rounded-xl p-6">
+        <h3 className="font-heading font-bold mb-4">Appearance</h3>
+        <div className="flex gap-3">
+          {([
+            { value: 'light' as const, icon: Sun, label: 'Light' },
+            { value: 'dark' as const, icon: Moon, label: 'Dark' },
+            { value: 'system' as const, icon: Monitor, label: 'System' },
+          ]).map(({ value, icon: Icon, label }) => (
+            <button
+              key={value}
+              onClick={() => setTheme(value)}
+              className={`flex flex-col items-center gap-2 px-5 py-3 rounded-lg border-2 transition-all ${
+                theme === value
+                  ? 'border-primary bg-primary/5 text-primary'
+                  : 'border-border hover:border-muted-foreground/30 text-muted-foreground'
+              }`}
+            >
+              <Icon className="h-5 w-5" />
+              <span className="text-xs font-medium">{label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-card border rounded-xl p-6">
         <h3 className="font-heading font-bold mb-2">Account Info</h3>
         <div className="text-sm text-muted-foreground space-y-1">
           <p>Roll ID: <span className="font-medium text-foreground">{profile?.roll_id || '—'}</span></p>
