@@ -3,9 +3,11 @@ import { useAuth } from '@/hooks/useAuth';
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { DashboardSidebar } from '@/components/layout/DashboardSidebar';
 import BottomNav from '@/components/layout/BottomNav';
+import { useStudentRealtime } from '@/hooks/useRealtime';
 
 const DashboardLayout = () => {
   const { user, loading } = useAuth();
+  useStudentRealtime();
 
   if (loading) {
     return (
@@ -27,7 +29,9 @@ const DashboardLayout = () => {
             <h1 className="font-heading font-bold text-lg text-foreground">Student Dashboard</h1>
           </header>
           <main className="flex-1 p-4 md:p-6 pb-20 lg:pb-6 overflow-auto">
-            <Outlet />
+            <div className="animate-in fade-in duration-200">
+              <Outlet />
+            </div>
           </main>
         </div>
       </div>

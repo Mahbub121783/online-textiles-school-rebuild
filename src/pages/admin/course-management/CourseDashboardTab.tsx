@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { BookOpen, Users, GraduationCap, DollarSign, TrendingUp, BarChart3 } from 'lucide-react';
+import { BookOpen, Users, GraduationCap, DollarSign, TrendingUp, BarChart3, ArrowRight } from 'lucide-react';
 import { format, subDays, startOfDay } from 'date-fns';
 import { useState } from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
+import { Link } from 'react-router-dom';
 
 const CourseDashboardTab = () => {
   const [range, setRange] = useState('30');
@@ -90,27 +91,30 @@ const CourseDashboardTab = () => {
   });
 
   const cards = [
-    { label: 'Total Courses', value: stats?.totalCourses ?? 0, icon: BookOpen, color: 'text-primary' },
-    { label: 'Published', value: stats?.publishedCourses ?? 0, icon: TrendingUp, color: 'text-accent' },
-    { label: 'Pending Review', value: stats?.pendingCourses ?? 0, icon: BarChart3, color: 'text-yellow-500' },
-    { label: 'Total Instructors', value: stats?.totalInstructors ?? 0, icon: Users, color: 'text-primary' },
-    { label: 'Total Enrollments', value: stats?.totalEnrollments ?? 0, icon: GraduationCap, color: 'text-accent' },
-    { label: 'Course Revenue', value: `৳${(stats?.totalRevenue ?? 0).toLocaleString()}`, icon: DollarSign, color: 'text-primary' },
+    { label: 'Total Courses', value: stats?.totalCourses ?? 0, icon: BookOpen, color: 'text-primary', link: '/admin/cms/courses' },
+    { label: 'Published', value: stats?.publishedCourses ?? 0, icon: TrendingUp, color: 'text-accent', link: '/admin/cms/courses' },
+    { label: 'Pending Review', value: stats?.pendingCourses ?? 0, icon: BarChart3, color: 'text-warning', link: '/admin/instructors' },
+    { label: 'Instructors', value: stats?.totalInstructors ?? 0, icon: Users, color: 'text-primary', link: '/admin/instructors' },
+    { label: 'Enrollments', value: stats?.totalEnrollments ?? 0, icon: GraduationCap, color: 'text-accent', link: '/admin/cms/gradebook' },
+    { label: 'Revenue', value: `৳${(stats?.totalRevenue ?? 0).toLocaleString()}`, icon: DollarSign, color: 'text-primary', link: '/admin/payment' },
   ];
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         {cards.map(c => (
-          <Card key={c.label}>
-            <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2 mb-1">
-                <c.icon className={`h-4 w-4 ${c.color} shrink-0`} />
-                <span className="text-xs text-muted-foreground truncate">{c.label}</span>
-              </div>
-              <p className="text-xl font-bold font-heading">{c.value}</p>
-            </CardContent>
-          </Card>
+          <Link key={c.label} to={c.link} className="group">
+            <Card className="transition-all duration-200 hover:shadow-md hover:border-primary/30 group-hover:scale-[1.02]">
+              <CardContent className="pt-4 pb-3 px-4">
+                <div className="flex items-center justify-between mb-1">
+                  <c.icon className={`h-4 w-4 ${c.color} shrink-0`} />
+                  <ArrowRight className="h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                </div>
+                <p className="text-xl font-bold font-heading">{c.value}</p>
+                <span className="text-xs text-muted-foreground">{c.label}</span>
+              </CardContent>
+            </Card>
+          </Link>
         ))}
       </div>
 
@@ -149,7 +153,10 @@ const CourseDashboardTab = () => {
 
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-heading">Revenue</CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-sm font-heading">Revenue</CardTitle>
+              <Link to="/admin/payment" className="text-xs text-primary hover:underline">Detailed →</Link>
+            </div>
           </CardHeader>
           <CardContent>
             <div className="h-52">

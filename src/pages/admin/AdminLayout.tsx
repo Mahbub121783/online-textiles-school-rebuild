@@ -2,9 +2,11 @@ import { Outlet, Navigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { AdminSidebar } from '@/components/layout/AdminSidebar';
+import { useAdminRealtime } from '@/hooks/useRealtime';
 
 const AdminLayout = () => {
   const { user, roles, loading } = useAuth();
+  useAdminRealtime();
 
   if (loading) {
     return (
@@ -38,7 +40,9 @@ const AdminLayout = () => {
             <h1 className="font-heading font-bold text-lg text-foreground">Admin Panel</h1>
           </header>
           <main className="flex-1 p-4 md:p-6 overflow-auto">
-            <Outlet />
+            <div className="animate-in fade-in duration-200">
+              <Outlet />
+            </div>
           </main>
         </div>
       </div>
