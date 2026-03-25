@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Search, ShoppingCart, Menu, X, ChevronDown, User, LogOut, GraduationCap } from 'lucide-react';
+import { Search, ShoppingCart, Menu, X, ChevronDown, User, LogOut, GraduationCap, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/useAuth';
@@ -18,6 +18,7 @@ const Header = () => {
   const navigate = useNavigate();
 
   const isInstructor = roles.includes('instructor') || roles.includes('admin') || roles.includes('super_admin');
+  const isAdmin = roles.includes('admin') || roles.includes('super_admin');
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 10);
@@ -99,6 +100,12 @@ const Header = () => {
 
           {user ? (
             <div className="hidden md:flex items-center gap-1">
+              {isAdmin && (
+                <Button variant="ghost" size="sm" onClick={() => navigate('/admin')}>
+                  <Shield className="h-4 w-4 mr-1" />
+                  Admin
+                </Button>
+              )}
               {isInstructor && (
                 <Button variant="ghost" size="sm" onClick={() => navigate('/instructor')}>
                   <GraduationCap className="h-4 w-4 mr-1" />
@@ -136,6 +143,11 @@ const Header = () => {
             <div className="border-t pt-3 mt-3 space-y-2">
               {user ? (
                 <>
+                  {isAdmin && (
+                    <Button variant="outline" className="w-full" onClick={() => { navigate('/admin'); setMobileMenuOpen(false); }}>
+                      <Shield className="h-4 w-4 mr-2" /> Admin Panel
+                    </Button>
+                  )}
                   {isInstructor && (
                     <Button variant="outline" className="w-full" onClick={() => { navigate('/instructor'); setMobileMenuOpen(false); }}>
                       <GraduationCap className="h-4 w-4 mr-2" /> Instructor Portal
