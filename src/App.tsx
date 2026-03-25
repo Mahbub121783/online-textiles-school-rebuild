@@ -128,9 +128,10 @@ const App = () => (
                 <Route path="/admin" element={<AdminLayout />}>
                   <Route index element={<AdminDashboard />} />
                   <Route path="users" element={<AdminUsers />} />
-                  <Route path="courses" element={<AdminCourses />} />
-                  <Route path="courses/new" element={<CourseBuilder />} />
-                  <Route path="courses/:courseId" element={<CourseBuilder />} />
+                  <Route path="cms" element={<AdminCourses />} />
+                  <Route path="cms/:tab" element={<AdminCourses />} />
+                  <Route path="cms/courses/new" element={<CourseBuilder />} />
+                  <Route path="cms/courses/:courseId" element={<CourseBuilder />} />
                   {/* Certificates now lives inside Courses tab, remove standalone route */}
                   <Route path="coupons" element={<AdminCoupons />} />
                   <Route path="wallets" element={<AdminWallets />} />
