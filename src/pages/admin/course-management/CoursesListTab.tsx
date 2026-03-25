@@ -93,7 +93,7 @@ const CoursesListTab = () => {
               <Button size="sm" variant="outline" className="text-destructive gap-1" onClick={bulkReject}><X className="h-3.5 w-3.5" /> Reject</Button>
             </>
           )}
-          <Button size="sm" className="bg-accent hover:bg-accent-hover text-accent-foreground gap-1.5" onClick={() => navigate('/admin/courses/new')}>
+          <Button size="sm" className="bg-accent hover:bg-accent-hover text-accent-foreground gap-1.5" onClick={() => navigate('/admin/cms/courses/new')}>
             <PlusCircle className="h-4 w-4" /> Create Course
           </Button>
         </div>
