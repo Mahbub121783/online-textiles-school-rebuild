@@ -32,6 +32,13 @@ import InstructorQuizzes from "./pages/instructor/InstructorQuizzes";
 import InstructorAssignments from "./pages/instructor/InstructorAssignments";
 import RevenueDashboard from "./pages/instructor/RevenueDashboard";
 import InstructorStudents from "./pages/instructor/InstructorStudents";
+import AdminLayout from "./pages/admin/AdminLayout";
+import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminUsers from "./pages/admin/AdminUsers";
+import AdminCourses from "./pages/admin/AdminCourses";
+import AdminHeroSlides from "./pages/admin/AdminHeroSlides";
+import AdminSettings from "./pages/admin/AdminSettings";
+import AdminActivity from "./pages/admin/AdminActivity";
 import LessonPlayer from "./pages/learn/LessonPlayer";
 import QuizPlayer from "./pages/quiz/QuizPlayer";
 import AssignmentSubmit from "./pages/assignment/AssignmentSubmit";
@@ -82,6 +89,15 @@ const App = () => (
               <Route path="assignments" element={<InstructorAssignments />} />
               <Route path="revenue" element={<RevenueDashboard />} />
               <Route path="students" element={<InstructorStudents />} />
+            </Route>
+            {/* Admin Panel */}
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route index element={<AdminDashboard />} />
+              <Route path="users" element={<AdminUsers />} />
+              <Route path="courses" element={<AdminCourses />} />
+              <Route path="hero-slides" element={<AdminHeroSlides />} />
+              <Route path="settings" element={<AdminSettings />} />
+              <Route path="activity" element={<AdminActivity />} />
             </Route>
             <Route path="/learn/:courseSlug/:lessonId" element={<LessonPlayer />} />
             <Route path="/quiz/:quizId" element={<QuizPlayer />} />

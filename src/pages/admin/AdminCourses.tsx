@@ -108,7 +108,7 @@ const AdminCourses = () => {
                           <Eye className="h-4 w-4" />
                         </Button>
                         {c.review_status !== 'approved' && (
-                          <Button variant="ghost" size="icon" className="text-green-600" title="Approve" onClick={() => approveCourse.mutate(c.id)}>
+                          <Button variant="ghost" size="icon" className="text-primary" title="Approve" onClick={() => approveCourse.mutate(c.id)}>
                             <Check className="h-4 w-4" />
                           </Button>
                         )}

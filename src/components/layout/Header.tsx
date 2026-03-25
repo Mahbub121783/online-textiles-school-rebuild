@@ -18,6 +18,7 @@ const Header = () => {
   const navigate = useNavigate();
 
   const isInstructor = roles.includes('instructor') || roles.includes('admin') || roles.includes('super_admin');
+  const isAdmin = roles.includes('admin') || roles.includes('super_admin');
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 10);

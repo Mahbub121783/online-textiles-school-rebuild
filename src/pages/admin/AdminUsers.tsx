@@ -31,7 +31,7 @@ const AdminUsers = () => {
 
       const enriched = (profiles ?? []).map((p) => ({
         ...p,
-        roles: (allRoles ?? []).filter((r) => r.user_id === p.id).map((r) => r.role),
+        roles: (allRoles ?? []).filter((r) => r.user_id === p.id).map((r) => r.role as string),
       }));
 
       if (roleFilter !== 'all') {
