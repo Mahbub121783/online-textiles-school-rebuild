@@ -37,6 +37,7 @@ const InstructorQuizzes = lazy(() => import("./pages/instructor/InstructorQuizze
 const InstructorAssignments = lazy(() => import("./pages/instructor/InstructorAssignments"));
 const RevenueDashboard = lazy(() => import("./pages/instructor/RevenueDashboard"));
 const InstructorStudents = lazy(() => import("./pages/instructor/InstructorStudents"));
+const InstructorWallet = lazy(() => import("./pages/instructor/InstructorWallet"));
 const AdminLayout = lazy(() => import("./pages/admin/AdminLayout"));
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
@@ -45,6 +46,13 @@ const AdminHeroSlides = lazy(() => import("./pages/admin/AdminHeroSlides"));
 const AdminSettings = lazy(() => import("./pages/admin/AdminSettings"));
 const AdminActivity = lazy(() => import("./pages/admin/AdminActivity"));
 const AdminCoupons = lazy(() => import("./pages/admin/AdminCoupons"));
+const AdminWallets = lazy(() => import("./pages/admin/AdminWallets"));
+const AdminPages = lazy(() => import("./pages/admin/AdminPages"));
+const AdminPosts = lazy(() => import("./pages/admin/AdminPosts"));
+const AdminMedia = lazy(() => import("./pages/admin/AdminMedia"));
+const AdminMenus = lazy(() => import("./pages/admin/AdminMenus"));
+const AdminAppearance = lazy(() => import("./pages/admin/AdminAppearance"));
+const PageEditor = lazy(() => import("./pages/admin/PageEditor"));
 const LessonPlayer = lazy(() => import("./pages/learn/LessonPlayer"));
 const QuizPlayer = lazy(() => import("./pages/quiz/QuizPlayer"));
 const AssignmentSubmit = lazy(() => import("./pages/assignment/AssignmentSubmit"));
@@ -52,6 +60,9 @@ const EbookCatalog = lazy(() => import("./pages/ebooks/EbookCatalog"));
 const EbookDetail = lazy(() => import("./pages/ebooks/EbookDetail"));
 const PaymentSuccess = lazy(() => import("./pages/payment/PaymentSuccess"));
 const PaymentCancel = lazy(() => import("./pages/payment/PaymentCancel"));
+const DynamicPage = lazy(() => import("./pages/cms/DynamicPage"));
+const BlogList = lazy(() => import("./pages/cms/BlogList"));
+const BlogPost = lazy(() => import("./pages/cms/BlogPost"));
 
 const queryClient = new QueryClient();
 
@@ -85,6 +96,8 @@ const App = () => (
                 <Route path="/auth/forgot-password" element={<ForgotPassword />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
                 <Route path="/profile" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/blog" element={<BlogList />} />
+                <Route path="/blog/:slug" element={<BlogPost />} />
                 {/* Student Dashboard */}
                 <Route path="/dashboard" element={<DashboardLayout />}>
                   <Route index element={<DashboardOverview />} />
@@ -107,6 +120,7 @@ const App = () => (
                   <Route path="quizzes" element={<InstructorQuizzes />} />
                   <Route path="assignments" element={<InstructorAssignments />} />
                   <Route path="revenue" element={<RevenueDashboard />} />
+                  <Route path="wallet" element={<InstructorWallet />} />
                   <Route path="students" element={<InstructorStudents />} />
                 </Route>
                 {/* Admin Panel */}
@@ -115,6 +129,13 @@ const App = () => (
                   <Route path="users" element={<AdminUsers />} />
                   <Route path="courses" element={<AdminCourses />} />
                   <Route path="coupons" element={<AdminCoupons />} />
+                  <Route path="wallets" element={<AdminWallets />} />
+                  <Route path="pages" element={<AdminPages />} />
+                  <Route path="pages/:pageId" element={<PageEditor />} />
+                  <Route path="posts" element={<AdminPosts />} />
+                  <Route path="media" element={<AdminMedia />} />
+                  <Route path="menus" element={<AdminMenus />} />
+                  <Route path="appearance" element={<AdminAppearance />} />
                   <Route path="hero-slides" element={<AdminHeroSlides />} />
                   <Route path="settings" element={<AdminSettings />} />
                   <Route path="activity" element={<AdminActivity />} />
@@ -122,6 +143,8 @@ const App = () => (
                 <Route path="/learn/:courseSlug/:lessonId" element={<LessonPlayer />} />
                 <Route path="/quiz/:quizId" element={<QuizPlayer />} />
                 <Route path="/assignment/:assignmentId" element={<AssignmentSubmit />} />
+                {/* Dynamic CMS pages - must be before 404 */}
+                <Route path="/:slug" element={<DynamicPage />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </Suspense>

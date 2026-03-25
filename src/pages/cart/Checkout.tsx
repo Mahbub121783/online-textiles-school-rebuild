@@ -258,10 +258,25 @@ const Checkout = () => {
                     </Label>
                   </div>
                   <div className="flex items-center space-x-3 border rounded-lg p-4 cursor-pointer hover:bg-muted/50">
+                    <RadioGroupItem value="wallet" id="wallet" disabled={walletBalance <= 0} />
+                    <Label htmlFor="wallet" className="flex items-center gap-2 cursor-pointer flex-1">
+                      <Wallet className="h-5 w-5 text-primary" />
+                      <div>
+                        <p className="font-medium">Wallet Balance</p>
+                        <p className="text-xs text-muted-foreground">Available: ৳{walletBalance.toLocaleString()}{walletBalance < total ? ' (insufficient for full payment)' : ''}</p>
+                      </div>
+                    </Label>
+                  </div>
+                  <div className="flex items-center space-x-3 border rounded-lg p-4 cursor-pointer hover:bg-muted/50">
                     <RadioGroupItem value="manual" id="manual" />
                     <Label htmlFor="manual" className="flex items-center gap-2 cursor-pointer flex-1">
                       <CreditCard className="h-5 w-5 text-primary" />
                       <div>
+                        <p className="font-medium">Manual Payment</p>
+                        <p className="text-xs text-muted-foreground">Bank transfer or other methods</p>
+                      </div>
+                    </Label>
+                  </div>
                         <p className="font-medium">Manual Payment</p>
                         <p className="text-xs text-muted-foreground">Bank transfer or other methods</p>
                       </div>
