@@ -131,6 +131,7 @@ const App = () => (
                   <Route path="courses" element={<AdminCourses />} />
                   <Route path="courses/new" element={<CourseBuilder />} />
                   <Route path="courses/:courseId" element={<CourseBuilder />} />
+                  {/* Certificates now lives inside Courses tab, remove standalone route */}
                   <Route path="coupons" element={<AdminCoupons />} />
                   <Route path="wallets" element={<AdminWallets />} />
                   <Route path="pages" element={<AdminPages />} />
@@ -139,7 +140,7 @@ const App = () => (
                   <Route path="media" element={<AdminMedia />} />
                   <Route path="menus" element={<AdminMenus />} />
                   <Route path="appearance" element={<AdminAppearance />} />
-                  <Route path="certificates" element={<AdminCertificates />} />
+                  {/* Certificates moved to Courses sub-tab */}
                   <Route path="hero-slides" element={<AdminHeroSlides />} />
                   <Route path="settings" element={<AdminSettings />} />
                   <Route path="activity" element={<AdminActivity />} />
