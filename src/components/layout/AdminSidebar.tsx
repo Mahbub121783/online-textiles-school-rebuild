@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, BookOpen, Image, Settings, Activity, LogOut, GraduationCap, Tag } from 'lucide-react';
+import { LayoutDashboard, Users, BookOpen, Image, Settings, Activity, LogOut, GraduationCap, Tag, Wallet, FileText, PenTool, ImageIcon, Menu, Palette } from 'lucide-react';
 import { NavLink } from '@/components/NavLink';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
@@ -21,8 +21,13 @@ const navItems = [
   { title: 'Users', url: '/admin/users', icon: Users },
   { title: 'Courses', url: '/admin/courses', icon: BookOpen },
   { title: 'Coupons', url: '/admin/coupons', icon: Tag },
+  { title: 'Wallets', url: '/admin/wallets', icon: Wallet },
+  { title: 'Pages', url: '/admin/pages', icon: FileText },
+  { title: 'Blog Posts', url: '/admin/posts', icon: PenTool },
+  { title: 'Media', url: '/admin/media', icon: ImageIcon },
+  { title: 'Menus', url: '/admin/menus', icon: Menu },
+  { title: 'Appearance', url: '/admin/appearance', icon: Palette },
   { title: 'Hero Slides', url: '/admin/hero-slides', icon: Image },
-  { title: 'Site Settings', url: '/admin/settings', icon: Settings },
   { title: 'Activity Log', url: '/admin/activity', icon: Activity },
 ];
 

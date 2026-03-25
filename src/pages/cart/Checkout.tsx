@@ -14,7 +14,8 @@ import UtilityBar from '@/components/layout/UtilityBar';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import BottomNav from '@/components/layout/BottomNav';
-import { Tag, CreditCard, Smartphone, Loader2 } from 'lucide-react';
+import { Tag, CreditCard, Smartphone, Loader2, Wallet } from 'lucide-react';
+import { useWallet } from '@/hooks/useEnrollments';
 
 const Checkout = () => {
   const { items, getTotal, clearCart } = useCartStore();
@@ -45,6 +46,8 @@ const Checkout = () => {
     );
   }
 
+  const { data: walletData } = useWallet();
+  const walletBalance = Number(walletData?.balance ?? 0);
   const subtotal = getTotal();
   const discountAmount = appliedCoupon
     ? appliedCoupon.discount_type === 'percentage'
@@ -184,12 +187,40 @@ const Checkout = () => {
         }
       }
 
+      // Wallet payment
+      if (paymentMethod === 'wallet' && total > 0) {
+        if (walletBalance < total) {
+          toast.error('Insufficient wallet balance');
+          setSubmitting(false);
+          return;
+        }
+        const { error: debitError } = await supabase.rpc('debit_wallet' as any, {
+          _user_id: user.id,
+          _amount: total,
+          _description: `Payment for order ${orderId}`,
+          _reference_id: orderId,
+        });
+        if (debitError) throw debitError;
+
+        await supabase.from('orders').update({ status: 'completed' } as any).eq('id', orderId);
+        await supabase.from('invoices' as any).update({ payment_status: 'paid', paid_at: new Date().toISOString() }).eq('order_id', orderId);
+
+        for (const item of items) {
+          if (item.type === 'course') {
+            await supabase.from('enrollments').upsert({
+              user_id: user.id,
+              course_id: item.id,
+              payment_id: orderId,
+            }, { onConflict: 'user_id,course_id' } as any);
+          }
+        }
+      }
+
       // Free order or manual payment
       if (total === 0) {
         await supabase.from('orders').update({ status: 'completed' } as any).eq('id', orderId);
         await supabase.from('invoices' as any).update({ payment_status: 'paid', paid_at: new Date().toISOString() }).eq('order_id', orderId);
 
-        // Auto-enroll for free orders
         for (const item of items) {
           if (item.type === 'course') {
             await supabase.from('enrollments').upsert({
@@ -251,6 +282,16 @@ const Checkout = () => {
                       <div>
                         <p className="font-medium">bKash / Nagad / Rocket</p>
                         <p className="text-xs text-muted-foreground">Pay via mobile banking (Uddoktapay)</p>
+                      </div>
+                    </Label>
+                  </div>
+                  <div className="flex items-center space-x-3 border rounded-lg p-4 cursor-pointer hover:bg-muted/50">
+                    <RadioGroupItem value="wallet" id="wallet" disabled={walletBalance <= 0} />
+                    <Label htmlFor="wallet" className="flex items-center gap-2 cursor-pointer flex-1">
+                      <Wallet className="h-5 w-5 text-primary" />
+                      <div>
+                        <p className="font-medium">Wallet Balance</p>
+                        <p className="text-xs text-muted-foreground">Available: ৳{walletBalance.toLocaleString()}{walletBalance < total ? ' (insufficient for full payment)' : ''}</p>
                       </div>
                     </Label>
                   </div>
