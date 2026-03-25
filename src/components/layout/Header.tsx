@@ -143,6 +143,11 @@ const Header = () => {
             <div className="border-t pt-3 mt-3 space-y-2">
               {user ? (
                 <>
+                  {isAdmin && (
+                    <Button variant="outline" className="w-full" onClick={() => { navigate('/admin'); setMobileMenuOpen(false); }}>
+                      <Shield className="h-4 w-4 mr-2" /> Admin Panel
+                    </Button>
+                  )}
                   {isInstructor && (
                     <Button variant="outline" className="w-full" onClick={() => { navigate('/instructor'); setMobileMenuOpen(false); }}>
                       <GraduationCap className="h-4 w-4 mr-2" /> Instructor Portal
