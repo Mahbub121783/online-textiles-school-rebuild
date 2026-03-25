@@ -79,6 +79,18 @@ const CourseCatalog = () => {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <SEOHead
+        title="Course Catalog"
+        description="Browse textile engineering courses in Spinning, Weaving, Dyeing, Knitting, Garments Technology and more. Learn from industry experts at Online Textile School."
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: 'Course Catalog — Online Textile School',
+          description: 'Browse textile engineering courses in Spinning, Weaving, Dyeing, Knitting, and more.',
+          url: window.location.href,
+          provider: { '@type': 'EducationalOrganization', name: 'Online Textile School' },
+        }}
+      />
       <UtilityBar />
       <Header />
       <main className="flex-1 pb-14 lg:pb-0">

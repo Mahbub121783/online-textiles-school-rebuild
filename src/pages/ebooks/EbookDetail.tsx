@@ -86,6 +86,22 @@ const EbookDetail = () => {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <SEOHead
+        title={ebook?.title}
+        description={ebook?.description?.slice(0, 155) || `${ebook?.title} — available as an eBook at Online Textile School.`}
+        ogImage={ebook?.cover_url || undefined}
+        jsonLd={ebook ? {
+          '@context': 'https://schema.org',
+          '@type': 'Book',
+          name: ebook.title,
+          author: ebook.author ? { '@type': 'Person', name: ebook.author } : undefined,
+          description: ebook.description,
+          image: ebook.cover_url,
+          numberOfPages: ebook.page_count,
+          offers: { '@type': 'Offer', price: price, priceCurrency: 'BDT', availability: 'https://schema.org/InStock' },
+          publisher: { '@type': 'Organization', name: 'Online Textile School' },
+        } : undefined}
+      />
       <UtilityBar /><Header />
       <main className="flex-1 pb-14 lg:pb-0">
         <div className="container py-6">
