@@ -1,0 +1,184 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Search, Filter, Star, Clock, Users, ShoppingCart, SlidersHorizontal, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import { useCartStore } from '@/stores/cartStore';
+import { COURSE_CATEGORIES, DIFFICULTY_LEVELS } from '@/lib/constants';
+import UtilityBar from '@/components/layout/UtilityBar';
+import Header from '@/components/layout/Header';
+import Footer from '@/components/layout/Footer';
+import BottomNav from '@/components/layout/BottomNav';
+
+const MOCK_COURSES = [
+  { id: '1', title: 'Introduction to Spinning Technology', slug: 'intro-spinning', category: 'Spinning', instructor: 'Dr. Rahman', price: 1500, discount_price: 999, rating: 4.8, students: 234, duration: '12h 30m', badge: 'Bestseller', difficulty: 'Beginner' },
+  { id: '2', title: 'Advanced Weaving Techniques', slug: 'advanced-weaving', category: 'Weaving', instructor: 'Prof. Karim', price: 2500, discount_price: 1999, rating: 4.6, students: 156, duration: '18h 45m', badge: 'New', difficulty: 'Advanced' },
+  { id: '3', title: 'Textile Dyeing & Color Chemistry', slug: 'dyeing-color', category: 'Dyeing & Finishing', instructor: 'Dr. Fatema', price: 2000, discount_price: null, rating: 4.9, students: 312, duration: '15h 20m', badge: 'Bestseller', difficulty: 'Intermediate' },
+  { id: '4', title: 'Knitting Machine Operations', slug: 'knitting-ops', category: 'Knitting', instructor: 'Eng. Hasan', price: 1800, discount_price: 1200, rating: 4.5, students: 89, duration: '10h 15m', badge: null, difficulty: 'Beginner' },
+  { id: '5', title: 'Garments Quality Control', slug: 'garments-qc', category: 'Quality Control', instructor: 'Mr. Alam', price: 0, discount_price: null, rating: 4.7, students: 567, duration: '8h', badge: 'Free', difficulty: 'Beginner' },
+  { id: '6', title: 'Textile Merchandising Masterclass', slug: 'merchandising', category: 'Merchandising', instructor: 'Ms. Nusrat', price: 3000, discount_price: 2499, rating: 4.4, students: 123, duration: '20h', badge: null, difficulty: 'Intermediate' },
+];
+
+const CourseCatalog = () => {
+  const [search, setSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('');
+  const [selectedDifficulty, setSelectedDifficulty] = useState('');
+  const [sortBy, setSortBy] = useState('popular');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const addItem = useCartStore((s) => s.addItem);
+
+  const filtered = MOCK_COURSES.filter((c) => {
+    if (search && !c.title.toLowerCase().includes(search.toLowerCase())) return false;
+    if (selectedCategory && c.category !== selectedCategory) return false;
+    if (selectedDifficulty && c.difficulty !== selectedDifficulty) return false;
+    return true;
+  });
+
+  const FilterSidebar = () => (
+    <div className="space-y-6">
+      <div>
+        <h3 className="font-heading font-semibold text-sm mb-3">Category</h3>
+        <div className="space-y-2">
+          {COURSE_CATEGORIES.map((cat) => (
+            <div key={cat.slug} className="flex items-center gap-2">
+              <Checkbox id={cat.slug} checked={selectedCategory === cat.name} onCheckedChange={() => setSelectedCategory(selectedCategory === cat.name ? '' : cat.name)} />
+              <Label htmlFor={cat.slug} className="text-sm cursor-pointer">{cat.name}</Label>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div>
+        <h3 className="font-heading font-semibold text-sm mb-3">Difficulty</h3>
+        <div className="space-y-2">
+          {DIFFICULTY_LEVELS.map((level) => (
+            <div key={level} className="flex items-center gap-2">
+              <Checkbox id={level} checked={selectedDifficulty === level} onCheckedChange={() => setSelectedDifficulty(selectedDifficulty === level ? '' : level)} />
+              <Label htmlFor={level} className="text-sm cursor-pointer">{level}</Label>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div>
+        <h3 className="font-heading font-semibold text-sm mb-3">Price</h3>
+        <div className="space-y-2">
+          {['Free', 'Under ৳500', 'Under ৳1000', '৳1000+'].map((p) => (
+            <div key={p} className="flex items-center gap-2">
+              <Checkbox id={p} />
+              <Label htmlFor={p} className="text-sm cursor-pointer">{p}</Label>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <UtilityBar />
+      <Header />
+      <main className="flex-1 pb-14 lg:pb-0">
+        {/* Breadcrumb */}
+        <div className="bg-secondary py-4">
+          <div className="container">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Link to="/" className="hover:text-primary">Home</Link>
+              <span>/</span>
+              <span className="text-foreground">Courses</span>
+            </div>
+            <h1 className="font-heading text-2xl md:text-3xl font-bold text-foreground mt-2">Course Catalog</h1>
+          </div>
+        </div>
+
+        <div className="container py-6">
+          {/* Search & Sort bar */}
+          <div className="flex flex-col sm:flex-row gap-3 mb-6">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input placeholder="Search courses..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" className="lg:hidden" onClick={() => setFiltersOpen(!filtersOpen)}>
+                <SlidersHorizontal className="h-4 w-4 mr-1" />Filters
+              </Button>
+              <Select value={sortBy} onValueChange={setSortBy}>
+                <SelectTrigger className="w-[180px]"><SelectValue placeholder="Sort by" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="popular">Most Popular</SelectItem>
+                  <SelectItem value="newest">Newest</SelectItem>
+                  <SelectItem value="rating">Highest Rated</SelectItem>
+                  <SelectItem value="price-low">Price: Low to High</SelectItem>
+                  <SelectItem value="price-high">Price: High to Low</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="flex gap-6">
+            {/* Desktop sidebar */}
+            <aside className="hidden lg:block w-64 shrink-0">
+              <div className="sticky top-20 bg-card border rounded-lg p-4">
+                <FilterSidebar />
+              </div>
+            </aside>
+
+            {/* Mobile filter drawer */}
+            {filtersOpen && (
+              <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm lg:hidden" onClick={() => setFiltersOpen(false)}>
+                <div className="absolute right-0 top-0 h-full w-80 bg-card border-l p-6 overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="font-heading font-bold">Filters</h2>
+                    <Button variant="ghost" size="icon" onClick={() => setFiltersOpen(false)}><X className="h-4 w-4" /></Button>
+                  </div>
+                  <FilterSidebar />
+                </div>
+              </div>
+            )}
+
+            {/* Course grid */}
+            <div className="flex-1">
+              <p className="text-sm text-muted-foreground mb-4">{filtered.length} courses found</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                {filtered.map((course) => {
+                  const finalPrice = course.discount_price ?? course.price;
+                  return (
+                    <div key={course.id} className="group bg-card border rounded-lg overflow-hidden hover:shadow-lg transition-all hover:-translate-y-1">
+                      <div className="relative aspect-video bg-secondary">
+                        <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center"><span className="text-3xl opacity-30">🧵</span></div>
+                        {course.badge && <Badge className={`absolute top-2 left-2 text-xs ${course.badge === 'Bestseller' ? 'bg-accent text-accent-foreground' : course.badge === 'Free' ? 'bg-success text-white' : 'bg-primary text-primary-foreground'}`}>{course.badge}</Badge>}
+                      </div>
+                      <div className="p-4 space-y-2">
+                        <p className="text-xs text-muted-foreground">{course.category}</p>
+                        <Link to={`/courses/${course.slug}`}><h3 className="font-heading font-semibold text-sm line-clamp-2 hover:text-primary">{course.title}</h3></Link>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <Star className="h-3 w-3 fill-warning text-warning" />{course.rating} • <Users className="h-3 w-3" />{course.students} • <Clock className="h-3 w-3" />{course.duration}
+                        </div>
+                        <p className="text-xs text-muted-foreground">by {course.instructor}</p>
+                        <div className="flex items-center justify-between pt-2 border-t">
+                          <div>
+                            <span className="font-heading font-bold">{finalPrice === 0 ? 'Free' : `৳${finalPrice.toLocaleString()}`}</span>
+                            {course.discount_price && <span className="text-xs text-muted-foreground line-through ml-2">৳{course.price.toLocaleString()}</span>}
+                          </div>
+                          <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => addItem({ id: course.id, type: 'course', title: course.title, price: course.price, discount_price: course.discount_price ?? undefined })}>
+                            <ShoppingCart className="h-3 w-3 mr-1" />Add
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+      <Footer />
+      <BottomNav />
+    </div>
+  );
+};
+
+export default CourseCatalog;
