@@ -7,7 +7,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BD_DISTRICTS } from '@/lib/constants';
 import { toast } from '@/hooks/use-toast';
-import { Save } from 'lucide-react';
+import { Save, Sun, Moon, Monitor } from 'lucide-react';
+import { useTheme } from '@/components/ThemeProvider';
 
 const SettingsPage = () => {
   const { user, profile } = useAuth();
