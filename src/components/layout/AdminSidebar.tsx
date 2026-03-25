@@ -99,6 +99,49 @@ export function AdminSidebar() {
             <SidebarMenu>
               {topItems.map(renderNavItem)}
 
+              {/* Instructor Management Collapsible Sub-menu */}
+              <Collapsible defaultOpen={isInstructorActive} className="group/collapsible-inst">
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton
+                      className={`hover:bg-muted/50 cursor-pointer ${isInstructorActive ? 'bg-muted text-primary font-medium' : ''}`}
+                      onClick={() => {
+                        if (!isInstructorActive) navigate('/admin/instructors');
+                      }}
+                    >
+                      <UserCog className="mr-2 h-4 w-4" />
+                      {!collapsed && (
+                        <>
+                          <span className="flex-1">Instructor Mgmt</span>
+                          <ChevronDown className="h-3.5 w-3.5 transition-transform group-data-[state=open]/collapsible-inst:rotate-180" />
+                        </>
+                      )}
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  {!collapsed && (
+                    <CollapsibleContent>
+                      <SidebarMenuSub>
+                        {instructorSubItems.map((sub) => (
+                          <SidebarMenuSubItem key={sub.title}>
+                            <SidebarMenuSubButton asChild>
+                              <NavLink
+                                to={sub.url}
+                                end={sub.url === '/admin/instructors'}
+                                className="hover:bg-muted/50 text-xs"
+                                activeClassName="bg-muted text-primary font-medium"
+                              >
+                                <sub.icon className="mr-2 h-3.5 w-3.5" />
+                                <span>{sub.title}</span>
+                              </NavLink>
+                            </SidebarMenuSubButton>
+                          </SidebarMenuSubItem>
+                        ))}
+                      </SidebarMenuSub>
+                    </CollapsibleContent>
+                  )}
+                </SidebarMenuItem>
+              </Collapsible>
+
               {/* CMS Collapsible Sub-menu */}
               <Collapsible defaultOpen={isCmsActive} className="group/collapsible">
                 <SidebarMenuItem>

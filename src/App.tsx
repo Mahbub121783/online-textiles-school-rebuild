@@ -129,6 +129,8 @@ const App = () => (
                 <Route path="/admin" element={<AdminLayout />}>
                   <Route index element={<AdminDashboard />} />
                   <Route path="users" element={<AdminUsers />} />
+                  <Route path="instructors" element={<AdminInstructors />} />
+                  <Route path="instructors/:tab" element={<AdminInstructors />} />
                   <Route path="cms" element={<AdminCourses />} />
                   <Route path="cms/:tab" element={<AdminCourses />} />
                   <Route path="cms/courses/new" element={<CourseBuilder />} />
