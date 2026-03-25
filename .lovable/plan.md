@@ -1,129 +1,124 @@
 
 
-# Implementation Plan
+# Course Builder Overhaul - Tutor LMS Pro Style
 
-This plan covers 4 remaining items (super_admin was already assigned in a previous message).
-
----
-
-## 1. Fix Cart Page Design Mismatch
-
-**Problem**: From the screenshot, the course catalog cards on mobile show emoji placeholders (🧵) instead of real thumbnails, and the card styling in dark mode has low contrast. The cart page items also use emoji placeholders and lack thumbnail images.
-
-**Changes**:
-- **CartPage.tsx**: Display `thumbnail_url` from the cart item instead of emoji placeholders. Add proper image fallback. Fix mobile padding so items don't collide with the bottom nav.
-- **CartStore**: The `CartItem` interface already has `thumbnail_url` — ensure `CourseCatalog` passes it when adding to cart.
-- **CourseCatalog.tsx**: Use actual `thumbnail_url` from course data instead of the 🧵 emoji gradient. Improve dark mode card contrast with proper `bg-card` and border colors.
+This plan redesigns the Course Builder and related admin/instructor course management to match the Tutor LMS Pro interface shown in the reference screenshots.
 
 ---
 
-## 2. Integrated Wallet System (All Roles)
+## Overview
 
-**Current state**: `wallets` and `wallet_transactions` tables exist. `WalletPage.tsx` exists for students. But wallets can't be inserted (no INSERT RLS), and there's no admin wallet management or instructor earnings integration.
-
-**Changes**:
-
-### Database (migrations)
-- Add INSERT policy on `wallets` so the system can create wallets for users (via admin or on signup trigger)
-- Create a DB function `ensure_wallet(user_id)` that creates a wallet if one doesn't exist and returns it
-- Create a DB function `credit_wallet(user_id, amount, description, reference_id)` and `debit_wallet(...)` that atomically update balance and insert a transaction
-- Add admin RLS on `wallets` and `wallet_transactions` for full read access
-
-### Admin Panel
-- **AdminWallets.tsx**: New page showing all user wallets with balances, search by user, and ability to manually credit/debit a user's wallet (e.g., refunds, bonuses)
-- Add "Wallets" nav item to `AdminSidebar.tsx`
-- Add route in `App.tsx` under `/admin/wallets`
-
-### Student Dashboard  
-- **WalletPage.tsx**: Add "Pay with Wallet" option awareness, show pending credits from referrals
-- Auto-create wallet on first visit using `ensure_wallet`
-
-### Instructor Portal
-- **InstructorWallet.tsx**: New page showing instructor earnings wallet, revenue share credits, and withdrawal requests
-- Add "Wallet" nav item to `InstructorSidebar.tsx`
-
-### Checkout Integration
-- **Checkout.tsx**: Add wallet payment option — if balance >= total, allow full wallet payment; otherwise show partial wallet + bKash/Nagad option
+Replace the current simple tabbed CourseBuilder with a professional multi-step builder featuring a sticky header with progress stepper, 70/30 split layout, rich text editing, media upload dropzones, and integrated curriculum/quiz/assignment creation -- all within the same builder page with no page reloads.
 
 ---
 
-## 3. Advanced Customization System (WordPress-like)
+## 1. Redesign CourseBuilder.tsx - Step-Based Layout
 
-**Current state**: `site_settings` table exists with basic key-value pairs. `AdminSettings.tsx` has 7 hardcoded fields.
+**Current**: Simple tabs (Details / Curriculum / SEO) in a single column.
+**New**: Three-step wizard: "1. Basics", "2. Curriculum", "3. Settings"
 
-**Changes**:
+### Sticky Header
+- Progress stepper showing steps 1-2-3 with active/completed states
+- "Preview" ghost button (opens course detail in new tab)
+- "Publish" dropdown button (Terracotta accent color) with options: Save Draft, Submit for Review, Publish
 
-### Database (migrations)
-- Create `pages` table: `id, title, slug, content (jsonb), status (draft/published), template, meta_title, meta_description, author_id, created_at, updated_at, sort_order`
-- Create `menus` table: `id, name, location (header/footer/sidebar), items (jsonb array of {label, url, icon, children}), created_at`
-- Create `media_library` table: `id, file_url, file_name, file_type, file_size, alt_text, uploaded_by, created_at`
-- Expand `site_settings` with keys for: `logo_url`, `favicon_url`, `primary_color`, `accent_color`, `footer_text`, `custom_css`, `custom_header_scripts`, `google_analytics_id`, `header_announcement`
+### Step 1: Basics (70/30 split)
+**Left column (70%)**:
+- Course Title input
+- Course URL (slug) auto-generated
+- Description using a rich toolbar (bold, italic, underline, link, lists, image embed, horizontal rule) -- implemented as a toolbar + contentEditable div since we can't add heavy deps
+- "Options" box with vertical tabs: General | Content Drip | Pricing
+  - General: Maximum Students input, Difficulty Level dropdown, Category, Language
+  - Content Drip: placeholder toggle (future feature)
+  - Pricing: Free/Paid radio toggle, Regular Price, Sale Price inputs
 
-### Admin Pages
-- **AdminAppearance.tsx**: Theme customizer with live preview — colors (primary, accent, background), logo upload, favicon, custom CSS editor
-- **AdminMenus.tsx**: Drag-and-drop menu builder for header and footer navigation — add/remove/reorder links with nested children support
-- **AdminMedia.tsx**: Media library with image upload to Supabase Storage, grid/list view, search, copy URL, delete
-- Expand **AdminSettings.tsx**: Add sections for SEO defaults, analytics, scripts, announcements, social links
+**Right column (30%)**:
+- Visibility card: Status dropdown (Public/Private/Draft), Scheduling toggle
+- Featured Image card: Dashed-border upload dropzone with preview, integrates with Supabase Storage `media` bucket
+- Intro Video card: Video URL input + upload button
+- Category card
 
-### Frontend Integration
-- Create `useSettings()` hook that fetches all `site_settings` and caches them
-- Apply dynamic logo, colors, and announcement bar from settings
-- Render menus from the `menus` table in Header and Footer
+### Step 2: Curriculum (full-width)
+- "Add New Topic" button (Terracotta accent)
+- Accordion list of Topics (sections) with drag-grip icons
+- Inside each topic: nested Lessons, Quizzes, Assignments with pill buttons: "+ Lesson", "+ Quiz", "+ Assignment"
+- **Add Lesson Modal**: Title, WYSIWYG editor, Video Source selector (YouTube/Vimeo/Upload), Attachments dropzone, Free Preview toggle, Duration
+- **Add Quiz Modal** (inline, not separate page): Quiz Info tab (title, summary, time limit, pass %, attempts) + Questions tab with add/edit/delete questions, question type selector, correct answer toggle
+- **Add Assignment Modal**: Title, Description, Instructions, Total Marks, Min Pass Mark, Due Days, Upload Attachments
 
----
-
-## 4. Content Management System (WordPress-like)
-
-**Changes**:
-
-### Page Builder
-- **AdminPages.tsx**: List all pages with status, create/edit/delete. Each page has a block-based content editor.
-- **PageEditor.tsx**: Block-based editor supporting:
-  - **Text blocks**: Rich text with headings, bold, lists (using a simple markdown or contenteditable approach)
-  - **Image blocks**: Upload or select from media library
-  - **Video blocks**: Embed YouTube/Vimeo
-  - **Button blocks**: CTA with customizable text, link, and style
-  - **Columns blocks**: 2 or 3 column layouts
-  - **Spacer blocks**: Adjustable spacing
-  - **HTML blocks**: Raw HTML for advanced users
-- Drag-and-drop block reordering
-- Live preview panel
-- SEO fields (meta title, description, OG image) per page
-
-### Blog/Posts System
-- Create `posts` table: `id, title, slug, content (jsonb), excerpt, featured_image_url, category, tags (text[]), status, author_id, published_at, created_at`
-- **AdminPosts.tsx**: CRUD for blog posts with the same block editor
-- **BlogList.tsx** + **BlogPost.tsx**: Public pages for viewing posts
-
-### Dynamic Page Rendering
-- **DynamicPage.tsx**: Renders any page from the `pages` table by slug
-- **BlockRenderer.tsx**: Component that takes JSON blocks and renders them as React components
-- Add catch-all route `/:slug` before the 404 route that tries to load a dynamic page
-
-### Routes & Navigation
-- Add admin routes: `/admin/pages`, `/admin/pages/new`, `/admin/pages/:id`, `/admin/posts`, `/admin/media`, `/admin/menus`, `/admin/appearance`
-- Add sidebar items to `AdminSidebar.tsx`: Pages, Posts, Media, Menus, Appearance
-- Add public routes: `/blog`, `/blog/:slug`, `/:slug` (dynamic pages)
+### Step 3: Settings (70/30 split)
+- SEO: Meta title, Meta description, OG image
+- Certificate: threshold percentage
+- Revenue share percentage
+- Content drip settings placeholder
 
 ---
 
-## Technical Details
+## 2. Enhanced Admin Course Management
 
-### File Changes Summary
-| Area | Files |
-|------|-------|
-| Cart fix | `CartPage.tsx`, `CourseCatalog.tsx`, `cartStore.ts` |
-| Wallet | New migration, `AdminWallets.tsx`, `InstructorWallet.tsx`, update `WalletPage.tsx`, `Checkout.tsx`, `AdminSidebar.tsx`, `InstructorSidebar.tsx`, `App.tsx` |
-| Customization | New migration (menus, media_library), `AdminAppearance.tsx`, `AdminMenus.tsx`, `AdminMedia.tsx`, update `AdminSettings.tsx`, `AdminSidebar.tsx`, `Header.tsx`, `Footer.tsx`, `useSettings.ts` hook |
-| CMS | New migration (pages, posts), `AdminPages.tsx`, `PageEditor.tsx`, `BlockRenderer.tsx`, `DynamicPage.tsx`, `AdminPosts.tsx`, `BlogList.tsx`, `BlogPost.tsx`, `App.tsx`, `AdminSidebar.tsx` |
+Update `AdminCourses.tsx`:
+- Add thumbnail column to table
+- Add instructor avatar
+- Add "Edit" action that opens the course in the instructor CourseBuilder
+- Add bulk actions (approve/reject multiple)
 
-### Implementation Order
-1. Cart design fix (quick win)
-2. Wallet system (database + admin + student + instructor)
-3. Media library + Settings expansion (foundation for CMS)
-4. Menu builder + Appearance customizer
-5. Page builder with block editor
-6. Blog/Posts system
+---
 
-This is a large scope. I recommend implementing in phases — starting with items 1-2 in this session, then 3-5 in follow-up sessions.
+## 3. Student Management & Gradebook
+
+Update `InstructorStudents.tsx` to add:
+- Course filter dropdown at top
+- "Manually Enroll Student" button with email search modal
+- Action menu per row: Remove Access, Reset Progress
+- **Gradebook tab**: Matrix view (rows=students, columns=quizzes+assignments)
+- Clicking "Pending Review" cell opens a sliding panel for grading with file download, feedback text, and score input
+
+---
+
+## 4. Certificate Builder (Admin)
+
+New page `AdminCertificates.tsx`:
+- Split-screen layout
+- Left: Template selector dropdown, toggles for dynamic fields (Student Name, Course Title, Date, Instructor Signature, Certificate ID)
+- Right: Live preview rendering a styled certificate card with the toggled fields overlaid
+- Save template settings to `site_settings` table
+
+---
+
+## 5. Database Changes
+
+**Migration needed**:
+- Add `max_students` (integer, nullable) and `is_public` (boolean, default true) columns to `courses` table
+- Add `content_drip_enabled` (boolean, default false) to `courses` table
+
+---
+
+## Files to Create/Modify
+
+| File | Action |
+|------|--------|
+| `src/pages/instructor/CourseBuilder.tsx` | Full rewrite - 3-step wizard with 70/30 layout |
+| `src/components/instructor/RichTextEditor.tsx` | New - toolbar + contentEditable component |
+| `src/components/instructor/MediaUploader.tsx` | New - dropzone component using Supabase Storage |
+| `src/components/instructor/CurriculumBuilder.tsx` | New - extracted curriculum tab with lesson/quiz/assignment modals |
+| `src/components/instructor/LessonModal.tsx` | New - full lesson editor modal |
+| `src/components/instructor/QuizBuilderModal.tsx` | New - inline quiz builder with questions |
+| `src/components/instructor/AssignmentModal.tsx` | New - assignment creation modal |
+| `src/components/instructor/GradebookPanel.tsx` | New - gradebook matrix + grading slide panel |
+| `src/pages/instructor/InstructorStudents.tsx` | Rewrite - add enrollment manager + gradebook |
+| `src/pages/admin/AdminCourses.tsx` | Enhance - thumbnails, edit links, bulk actions |
+| `src/pages/admin/AdminCertificates.tsx` | New - certificate template builder |
+| `src/components/layout/AdminSidebar.tsx` | Add Certificates nav item |
+| `src/App.tsx` | Add `/admin/certificates` route |
+| Migration SQL | Add `max_students`, `is_public`, `content_drip_enabled` to courses |
+
+---
+
+## Technical Notes
+
+- Rich text editor uses `contentEditable` with `execCommand` for formatting (no external dependency needed)
+- Media uploads go to the existing `media` Supabase Storage bucket
+- All step navigation is client-side state (no route changes) for instant transitions
+- Curriculum items (lessons, quizzes, assignments) use existing DB tables and RLS policies
+- Gradebook queries join `enrollments` with `quiz_attempts` and `assignment_submissions`
 
