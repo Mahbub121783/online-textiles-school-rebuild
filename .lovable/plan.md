@@ -1,108 +1,134 @@
 
 
-# Online Textile School — Full LMS Platform Build Plan
+# Phase 2: Student Dashboard, Lesson Player, eBook Reader, Wallet System
 
-This is a massive platform with 6 phases spanning 16+ weeks of work. Following the PRD's phasing strategy, I will implement **Phase 1 (Foundation)** first, then iterate through subsequent phases. Each phase will be a separate implementation cycle.
+## Overview
+Add enrollment tracking, a video lesson player, an eBook reader page, and a wallet/transaction system. This requires new database tables, updated pages, and new routes.
 
 ---
 
-## Phase 1 — Foundation (Current Scope)
+## 1. Database Migration (New Tables)
 
-### 1. Design System Setup
-- Update `index.css` with the PRD color tokens: Dark Teal primary (`#084C61`), Soft Slate secondary (`#E9ECEF`), Terracotta accent (`#DB504A`), text colors, status colors, dark mode palette
-- Add Google Fonts: **Sora** (headings), **DM Sans** (body), **JetBrains Mono** (code)
-- Update `tailwind.config.ts` with custom colors, breakpoints (xs: 375px), and typography
-- Copy the uploaded OTS logo to `src/assets/OTS_LOGO.png`
+**`enrollments`** — tracks which users enrolled in which courses
+- `id` (uuid, PK), `user_id` (uuid, NOT NULL), `course_id` (uuid, NOT NULL), `enrolled_at` (timestamptz), `progress_pct` (integer, default 0), `completed_at` (timestamptz), `payment_id` (uuid)
+- RLS: users see own enrollments; admins see all
 
-### 2. Database Schema (Supabase Migration)
-Create core tables needed for Phase 1:
-- `user_profiles` — extended user data (name, roll_id, phone, avatar, blood_group, DOB, university, district, etc.)
-- `roles` — role definitions (super_admin, admin, instructor, student, etc.)
-- `user_roles` — user-role mapping with `has_role()` security definer function
-- `categories` — course/eBook categories (Spinning, Weaving, Dyeing, Knitting, etc.)
-- `courses` — full course table with all fields from PRD
-- `course_sections` and `lessons` — curriculum structure
-- `hero_slides` — admin-configurable hero slider
-- `site_settings` — key-value site configuration
-- Enable RLS on all tables with appropriate policies
+**`lesson_progress`** — tracks per-lesson completion
+- `id` (uuid, PK), `user_id` (uuid), `lesson_id` (uuid), `completed` (boolean, default false), `last_position_seconds` (integer, default 0), `completed_at` (timestamptz)
+- RLS: users manage own progress
 
-### 3. Authentication System
-- Registration page (`/auth/register`) with fields: Full Name, Email, Phone, Password, Confirm Password, Referral Code, Blood Group, University, District
-- Login page (`/auth/login`) with Email/Password + Google OAuth + Remember Me + Forgot Password
-- Password reset flow
-- Edge Function `on-new-user`: auto-create `user_profiles` entry, assign `student` role, create wallet, generate Roll ID
-- Role-based redirect after login (admin → `/admin/dashboard`, instructor → `/instructor/dashboard`, student → `/profile`)
+**`ebooks`** — eBook catalog
+- `id` (uuid, PK), `title`, `slug`, `author`, `description`, `cover_url`, `file_url`, `price` (numeric), `discount_price`, `category_id` (integer), `page_count`, `is_published` (boolean), `created_at`
+- RLS: anyone can view published; admins/instructors manage
 
-### 4. Layout Components
-- **Top Utility Bar**: Phone, email, announcement ticker, social icons (hidden on mobile)
-- **Main Header/Navbar**: Sticky with logo, primary nav (Home, Courses, eBooks, Live Classes, Community, Blog, About), search bar, cart icon with badge, auth controls
-- **Mobile Navigation**: Sticky top header + fixed bottom nav bar (Home, Courses, Cart, Notifications, Profile)
-- **Courses Mega-Dropdown**: Categories grid (Spinning, Weaving, Dyeing, etc.)
-- **Footer**: 4-column layout with logo, course categories, quick links, contact info, newsletter input, copyright bar
+**`wallets`** — one wallet per user
+- `id` (uuid, PK), `user_id` (uuid, unique), `balance` (numeric, default 0), `updated_at`
+- RLS: users see own wallet
 
-### 5. Homepage Sections
-- **Hero Section**: Full-width auto-playing slider (3-5 slides from `hero_slides` table), gradient overlay, H1/subheading, CTA buttons, countdown timer
-- **Live Platform Statistics**: 4-column stat grid with count-up animation on scroll
-- **Featured Courses**: Category filter tabs + course card grid (thumbnail, badge, title, rating, price, instructor, Add to Cart)
-- **eBook Showcase**: Horizontal scroll carousel with cover, title, author, rating, price
-- **Instructor Spotlight**: Instructor cards with avatar, name, specialization, stats
-- **Testimonials & Student Map**: Carousel + Leaflet.js map placeholder
-- **Free Demo Class CTA**: Split layout with video embed + email capture form
+**`wallet_transactions`** — credit/debit log
+- `id` (uuid, PK), `wallet_id` (uuid), `amount` (numeric), `type` (text: credit/debit), `description` (text), `reference_id` (text), `created_at`
+- RLS: users see own transactions
 
-### 6. Course Catalog & Detail Pages
-- **Course Catalog** (`/courses`): Left sidebar filters (category, price, difficulty, duration, rating) + course card grid with sort dropdown + search
-- **Course Detail** (`/courses/[slug]`): Breadcrumb, title, description, rating, instructor, intro video embed, tabs (Overview, Curriculum accordion, Instructor, Reviews, Q&A), sticky purchase card with price/CTA
+**`orders`** — purchase records
+- `id` (uuid, PK), `user_id` (uuid), `total` (numeric), `status` (text: pending/completed/refunded), `payment_method` (text), `created_at`
 
-### 7. Guest Cart & Checkout
-- **Cart Page** (`/cart`): Item list with thumbnail/title/price/remove, order summary with coupon input, localStorage persistence for guests
-- **Checkout Page** (`/checkout`): Full Name, Email, Phone, District, order summary, guest redirect to login with return URL
+**`order_items`** — line items
+- `id` (uuid, PK), `order_id` (uuid), `item_type` (text: course/ebook), `item_id` (uuid), `price` (numeric)
 
-### 8. Routing Setup
-All routes configured in `App.tsx`:
-- `/` — Homepage
-- `/courses` — Course catalog
-- `/courses/:slug` — Course detail
+Update `handle_new_user()` trigger to also create a wallet row with balance 0.
+
+---
+
+## 2. Student Dashboard (`/dashboard`)
+
+Replace the basic `/profile` page with a full sidebar-based dashboard layout using the Shadcn Sidebar component.
+
+**Sidebar navigation items:**
+- Overview (stats cards: enrolled courses, completion rate, wallet balance, certificates)
+- My Courses (grid of enrolled course cards with progress bars)
+- My eBooks (purchased eBook list)
+- Wallet (balance display, transaction history table, top-up placeholder)
+- Profile Settings (edit name, phone, avatar, district, etc.)
+
+**Dashboard layout:** `SidebarProvider` + `AppSidebar` + main content area. Mobile: sidebar collapses to icon strip + bottom nav remains.
+
+---
+
+## 3. Lesson Player Page (`/learn/:courseSlug/:lessonId`)
+
+- Left panel: video player (YouTube/Vimeo embed via `video_url` + `video_platform`), lesson title, description, instructor notes, resource download link
+- Right sidebar (collapsible): course curriculum accordion showing all sections/lessons with completion checkmarks, current lesson highlighted
+- Bottom bar: Previous/Next lesson navigation, "Mark as Complete" button
+- Progress auto-saves `last_position_seconds` and updates `lesson_progress`
+- On completing all lessons, update `enrollments.progress_pct` to 100 and set `completed_at`
+
+---
+
+## 4. eBook Catalog & Reader
+
+**eBook Catalog (`/ebooks`):** Grid layout similar to course catalog with category filters, search, price display. Cards link to `/ebooks/:slug`.
+
+**eBook Detail (`/ebooks/:slug`):** Cover image, title, author, description, price, "Add to Cart" / "Read Now" (if purchased). For purchased eBooks, embed a PDF viewer using `<iframe>` or `react-pdf` (keeping it simple with iframe for now).
+
+---
+
+## 5. Wallet System
+
+**Wallet page in dashboard:**
+- Balance card at top
+- Transaction history table (date, description, type badge, amount with +/- coloring)
+- "Add Funds" button (placeholder for Phase 2 payments — shows a toast saying "Coming soon")
+
+**Wallet integration with checkout:**
+- On successful order completion, create enrollment records, debit wallet or record payment, create wallet_transaction entries
+
+---
+
+## 6. Routing Updates
+
+New routes in `App.tsx`:
+- `/dashboard` — Student dashboard (redirects to `/dashboard/courses`)
+- `/dashboard/courses` — My enrolled courses
+- `/dashboard/ebooks` — My purchased eBooks
+- `/dashboard/wallet` — Wallet & transactions
+- `/dashboard/settings` — Profile settings
+- `/learn/:courseSlug/:lessonId` — Lesson player
 - `/ebooks` — eBook catalog
-- `/cart` — Cart
-- `/checkout` — Checkout
-- `/auth/login`, `/auth/register`, `/auth/forgot-password` — Auth pages
-- `/profile` — Student dashboard (protected)
-- `/admin/dashboard` — Admin panel (protected)
-- `/instructor/dashboard` — Instructor portal (protected)
+- `/ebooks/:slug` — eBook detail
+
+Update `/profile` to redirect to `/dashboard`.
 
 ---
 
-## Technical Details
+## 7. Files to Create/Modify
 
-**Project Structure** (following PRD recommendations):
-```text
-src/
-  components/
-    layout/         Header, Footer, Sidebar, BottomNav, UtilityBar
-    features/
-      auth/         LoginForm, RegisterForm, ForgotPassword
-      courses/      CourseCard, CourseCatalog, CourseDetail
-      cart/         CartPage, CheckoutForm
-      home/         HeroSlider, StatsSection, FeaturedCourses...
-  pages/            All route pages
-  hooks/            useAuth, useCart, useRealtime
-  lib/              utils, constants, analytics
-  stores/           cartStore (Zustand or context)
-  types/            shared TypeScript types
-```
+**New files (~12):**
+- `src/components/layout/DashboardSidebar.tsx` — sidebar nav
+- `src/pages/dashboard/DashboardLayout.tsx` — layout wrapper
+- `src/pages/dashboard/DashboardOverview.tsx`
+- `src/pages/dashboard/MyCourses.tsx`
+- `src/pages/dashboard/MyEbooks.tsx`
+- `src/pages/dashboard/WalletPage.tsx`
+- `src/pages/dashboard/SettingsPage.tsx`
+- `src/pages/learn/LessonPlayer.tsx`
+- `src/pages/ebooks/EbookCatalog.tsx`
+- `src/pages/ebooks/EbookDetail.tsx`
+- `src/hooks/useEnrollments.ts` — query hooks for enrollments/progress
 
-**Key Libraries to Add**: `zustand` (state for cart), `lucide-react` (icons), `embla-carousel-react` (carousels), `react-intersection-observer` (scroll animations), `zod` (form validation), `react-hook-form` (forms)
-
-**Database Migration**: ~15 tables created via Supabase migration tool with RLS policies and the `has_role()` security definer function
-
-**Edge Function**: `on-new-user` deployed for post-registration automation
+**Modified files:**
+- `src/App.tsx` — add new routes
+- `src/pages/Profile.tsx` — redirect to `/dashboard`
+- `src/stores/cartStore.ts` — support ebook items
+- `src/components/layout/Header.tsx` — add eBooks nav link
+- `src/components/layout/BottomNav.tsx` — update profile link to dashboard
 
 ---
 
-## Future Phases (Not Built Now)
-- **Phase 2**: Payments (bKash/Nagad/Stripe/PayPal), Student Dashboard, Lesson Player, eBook Reader
-- **Phase 3**: Progress tracking, Quizzes, Assignments, Certificates, Wallet, Referrals
-- **Phase 4**: Instructor Portal, Course Builder, Admin Panel
-- **Phase 5**: Google integrations, Community, Messaging, Live Classes
-- **Phase 6**: Dark mode, Accessibility, SEO, Performance, PWA
+## Technical Notes
+
+- All dashboard pages are protected routes (redirect to login if not authenticated)
+- Enrollment data fetched via `@tanstack/react-query` with Supabase queries
+- Lesson player uses YouTube/Vimeo iframe embeds based on `video_platform` field
+- Wallet balance updates use Supabase RPC or direct table updates with RLS
+- The `handle_new_user()` trigger will be updated to auto-create a wallet entry
 
