@@ -25,6 +25,13 @@ const topItems = [
   { title: 'Users', url: '/admin/users', icon: Users },
 ];
 
+const instructorSubItems = [
+  { title: 'Approvals', url: '/admin/instructors', icon: CheckSquare },
+  { title: 'Financials', url: '/admin/instructors/financials', icon: DollarSign },
+  { title: 'Access Board', url: '/admin/instructors/access-board', icon: Shield },
+  { title: 'Communications', url: '/admin/instructors/communications', icon: MessageSquare },
+];
+
 const cmsSubItems = [
   { title: 'Dashboard', url: '/admin/cms', icon: BarChart3 },
   { title: 'Courses', url: '/admin/cms/courses', icon: BookOpen },
