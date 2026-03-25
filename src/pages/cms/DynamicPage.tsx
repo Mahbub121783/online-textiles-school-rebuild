@@ -38,7 +38,23 @@ const DynamicPage = () => {
     );
   }
 
-  if (error || !page) return null; // Let the router fall through to 404
+  if (!isLoading && (error || !page)) {
+    // Known app routes should not be caught here
+    const appRoutes = ['courses', 'ebooks', 'cart', 'checkout', 'auth', 'dashboard', 'instructor', 'admin', 'learn', 'quiz', 'assignment', 'payment', 'blog', 'profile', 'reset-password'];
+    if (slug && appRoutes.includes(slug.split('/')[0])) return null;
+    return (
+      <div className="min-h-screen flex flex-col">
+        <UtilityBar /><Header />
+        <main className="flex-1 flex items-center justify-center pb-14 lg:pb-0">
+          <div className="text-center py-16">
+            <h2 className="font-heading text-3xl font-bold mb-2">Page Not Found</h2>
+            <p className="text-muted-foreground">The page you're looking for doesn't exist.</p>
+          </div>
+        </main>
+        <Footer /><BottomNav />
+      </div>
+    );
+  }
 
   const blocks = Array.isArray(page.content) ? page.content : [];
 
