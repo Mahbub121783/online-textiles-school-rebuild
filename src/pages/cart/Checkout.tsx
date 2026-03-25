@@ -46,6 +46,8 @@ const Checkout = () => {
     );
   }
 
+  const { data: walletData } = useWallet();
+  const walletBalance = Number(walletData?.balance ?? 0);
   const subtotal = getTotal();
   const discountAmount = appliedCoupon
     ? appliedCoupon.discount_type === 'percentage'
