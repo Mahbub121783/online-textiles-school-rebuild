@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, BookOpen, Image, Settings, Activity, LogOut, GraduationCap, Tag, Wallet, FileText, PenTool, ImageIcon, Menu, Palette, Award } from 'lucide-react';
+import { LayoutDashboard, Users, BookOpen, Image, Settings, Activity, LogOut, GraduationCap, Tag, Wallet, FileText, PenTool, ImageIcon, Menu, Palette } from 'lucide-react';
 import { NavLink } from '@/components/NavLink';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
