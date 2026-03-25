@@ -287,19 +287,22 @@ const PaymentDashboardTab = () => {
   );
 };
 
-const MetricCard = ({ label, value, icon: Icon, color }: { label: string; value: string | number; icon: any; color: string }) => (
-  <Card>
-    <CardContent className="p-4">
-      <div className="flex items-center gap-3">
-        <Icon className={`h-5 w-5 ${color}`} />
-        <div>
-          <p className="text-lg font-bold font-heading">{value}</p>
-          <p className="text-xs text-muted-foreground">{label}</p>
+const MetricCard = forwardRef<HTMLDivElement, { label: string; value: string | number; icon: any; color: string }>(
+  ({ label, value, icon: Icon, color }, ref) => (
+    <Card ref={ref}>
+      <CardContent className="p-4">
+        <div className="flex items-center gap-3">
+          <Icon className={`h-5 w-5 ${color}`} />
+          <div>
+            <p className="text-lg font-bold font-heading">{value}</p>
+            <p className="text-xs text-muted-foreground">{label}</p>
+          </div>
         </div>
-      </div>
-    </CardContent>
-  </Card>
+      </CardContent>
+    </Card>
+  )
 );
+MetricCard.displayName = 'MetricCard';
 
 const DatePicker = ({ label, date, onSelect }: { label: string; date?: Date; onSelect: (d: Date | undefined) => void }) => (
   <Popover>
