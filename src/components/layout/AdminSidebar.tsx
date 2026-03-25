@@ -63,6 +63,7 @@ export function AdminSidebar() {
   const { signOut, profile } = useAuth();
 
   const isCmsActive = location.pathname.startsWith('/admin/cms');
+  const isInstructorActive = location.pathname.startsWith('/admin/instructors');
 
   const renderNavItem = (item: { title: string; url: string; icon: any }) => (
     <SidebarMenuItem key={item.title}>
