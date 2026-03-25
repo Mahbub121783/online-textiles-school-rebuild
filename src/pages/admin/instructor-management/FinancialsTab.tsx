@@ -10,18 +10,24 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { DollarSign, TrendingUp, Clock, Gift } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { DollarSign, TrendingUp, Clock, Gift, Check, X, ExternalLink } from 'lucide-react';
 import { format } from 'date-fns';
+import { useNavigate } from 'react-router-dom';
 
 const FinancialsTab = () => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const { data: settings } = useSettings();
 
   const [globalShare, setGlobalShare] = useState('');
   const [bonusInstructor, setBonusInstructor] = useState('');
   const [bonusAmount, setBonusAmount] = useState('');
   const [bonusReason, setBonusReason] = useState('');
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejectingId, setRejectingId] = useState<string | null>(null);
 
   const currentGlobalShare = settings?.['global_instructor_share'] || '70';
 
@@ -57,17 +63,29 @@ const FinancialsTab = () => {
     },
   });
 
-  // Fetch wallets for withdrawal queue
-  const { data: withdrawals } = useQuery({
+  // Fetch withdrawal requests
+  const { data: withdrawals = [], isLoading: loadingW } = useQuery({
     queryKey: ['withdrawal-requests'],
     queryFn: async () => {
       const { data } = await supabase
         .from('wallet_transactions')
-        .select('*, wallets!inner(user_id, balance, user_profiles:user_id(full_name))')
+        .select('*, wallets!inner(user_id, balance)')
         .eq('type', 'withdrawal_request')
         .order('created_at', { ascending: false })
         .limit(50);
-      return data || [];
+      if (!data?.length) return [];
+
+      // Get user names
+      const userIds = [...new Set(data.map((w: any) => (w.wallets as any)?.user_id).filter(Boolean))];
+      const { data: profiles } = await supabase.from('user_profiles').select('id, full_name').in('id', userIds);
+      const profileMap = Object.fromEntries((profiles || []).map((p: any) => [p.id, p.full_name]));
+
+      return data.map((w: any) => ({
+        ...w,
+        instructor_name: profileMap[(w.wallets as any)?.user_id] || 'Unknown',
+        instructor_id: (w.wallets as any)?.user_id,
+        wallet_balance: Number((w.wallets as any)?.balance || 0),
+      }));
     },
   });
 
@@ -112,6 +130,43 @@ const FinancialsTab = () => {
     },
   });
 
+  // Approve withdrawal
+  const approveWithdrawal = useMutation({
+    mutationFn: async (withdrawal: any) => {
+      // Debit the wallet
+      const { error: debitError } = await supabase.rpc('debit_wallet', {
+        _user_id: withdrawal.instructor_id,
+        _amount: Number(withdrawal.amount),
+        _description: `Withdrawal approved — ${withdrawal.description?.replace('— Pending admin approval', '').trim() || 'Withdrawal'}`,
+        _reference_id: withdrawal.reference_id || `wd-${Date.now()}`,
+      });
+      if (debitError) throw debitError;
+
+      // Delete the withdrawal_request transaction (it's now replaced by the debit)
+      await supabase.from('wallet_transactions').delete().eq('id', withdrawal.id);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['withdrawal-requests'] });
+      queryClient.invalidateQueries({ queryKey: ['total-payouts'] });
+      toast({ title: 'Withdrawal approved and processed' });
+    },
+    onError: (err: any) => toast({ title: 'Failed to approve', description: err.message, variant: 'destructive' }),
+  });
+
+  // Reject withdrawal
+  const rejectWithdrawal = useMutation({
+    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
+      // Delete the request (or update description)
+      await supabase.from('wallet_transactions').delete().eq('id', id);
+    },
+    onSuccess: () => {
+      setRejectingId(null);
+      setRejectReason('');
+      queryClient.invalidateQueries({ queryKey: ['withdrawal-requests'] });
+      toast({ title: 'Withdrawal request rejected' });
+    },
+  });
+
   // Send bonus
   const sendBonus = useMutation({
     mutationFn: async () => {
@@ -127,7 +182,7 @@ const FinancialsTab = () => {
       setBonusInstructor('');
       setBonusAmount('');
       setBonusReason('');
-      toast({ title: 'Bonus sent!', description: `$${bonusAmount} credited to instructor wallet.` });
+      toast({ title: 'Bonus sent!', description: `৳${bonusAmount} credited to instructor wallet.` });
     },
   });
 
@@ -162,9 +217,9 @@ const FinancialsTab = () => {
         <Card className="bg-secondary border-none">
           <CardContent className="p-5">
             <div className="flex items-center gap-3">
-              <DollarSign className="h-8 w-8 text-success" />
+              <DollarSign className="h-8 w-8 text-primary" />
               <div>
-                <p className="text-2xl font-bold font-heading">${totalPayouts?.toFixed(2) || '0.00'}</p>
+                <p className="text-2xl font-bold font-heading">৳{totalPayouts?.toLocaleString() || '0'}</p>
                 <p className="text-sm text-muted-foreground">Total Instructor Payouts</p>
               </div>
             </div>
@@ -174,38 +229,22 @@ const FinancialsTab = () => {
 
       {/* Revenue Split Engine */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Global Settings */}
         <Card className="bg-secondary/50 border-none">
           <CardHeader>
             <CardTitle className="font-heading text-lg">Global Instructor Share</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-center gap-3">
-              <Input
-                type="number"
-                min={0}
-                max={100}
-                placeholder={currentGlobalShare}
-                value={globalShare}
-                onChange={(e) => setGlobalShare(e.target.value)}
-                className="w-32"
-              />
+              <Input type="number" min={0} max={100} placeholder={currentGlobalShare} value={globalShare} onChange={(e) => setGlobalShare(e.target.value)} className="w-32" />
               <span className="text-muted-foreground">%</span>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Current: {currentGlobalShare}% to instructors, {100 - Number(currentGlobalShare)}% platform
-            </p>
-            <Button
-              className="bg-accent text-accent-foreground hover:bg-accent-hover"
-              onClick={() => saveGlobalShare.mutate()}
-              disabled={saveGlobalShare.isPending}
-            >
+            <p className="text-xs text-muted-foreground">Current: {currentGlobalShare}% to instructors, {100 - Number(currentGlobalShare)}% platform</p>
+            <Button className="bg-accent text-accent-foreground hover:bg-accent-hover" onClick={() => saveGlobalShare.mutate()} disabled={saveGlobalShare.isPending}>
               Save Global Split
             </Button>
           </CardContent>
         </Card>
 
-        {/* Individual Overrides */}
         <Card className="bg-secondary/50 border-none">
           <CardHeader>
             <CardTitle className="font-heading text-lg">Individual Overrides</CardTitle>
@@ -216,12 +255,7 @@ const FinancialsTab = () => {
                 <div key={course.id} className="flex items-center justify-between gap-2 text-sm">
                   <span className="truncate flex-1">{course.title}</span>
                   <div className="flex items-center gap-2">
-                    <Input
-                      type="number"
-                      min={0}
-                      max={100}
-                      className="w-20 h-8 text-xs"
-                      defaultValue={course.revenue_share_pct ?? currentGlobalShare}
+                    <Input type="number" min={0} max={100} className="w-20 h-8 text-xs" defaultValue={course.revenue_share_pct ?? currentGlobalShare}
                       onBlur={(e) => {
                         const val = parseInt(e.target.value);
                         if (!isNaN(val) && val !== course.revenue_share_pct) {
@@ -239,13 +273,18 @@ const FinancialsTab = () => {
         </Card>
       </div>
 
-      {/* Withdrawal Queue */}
+      {/* Withdrawal Queue with Approve/Reject */}
       <Card className="bg-secondary/50 border-none">
         <CardHeader>
-          <CardTitle className="font-heading text-lg">Withdrawal Queue</CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="font-heading text-lg">Withdrawal Queue</CardTitle>
+            <Button variant="ghost" size="sm" onClick={() => navigate('/admin/payment/dashboard')}>
+              <ExternalLink className="h-4 w-4 mr-1" /> View in Payment Dashboard
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
-          {withdrawals?.length === 0 ? (
+          {withdrawals.length === 0 ? (
             <p className="text-sm text-muted-foreground">No pending withdrawal requests.</p>
           ) : (
             <div className="rounded-lg overflow-hidden bg-card">
@@ -255,19 +294,51 @@ const FinancialsTab = () => {
                     <TableHead>Instructor</TableHead>
                     <TableHead>Amount</TableHead>
                     <TableHead>Wallet Balance</TableHead>
-                    <TableHead>Request Date</TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead>Details</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {withdrawals?.map((w: any) => (
+                  {withdrawals.map((w: any) => (
                     <TableRow key={w.id}>
-                      <TableCell>{(w.wallets as any)?.user_profiles?.full_name || 'Unknown'}</TableCell>
-                      <TableCell>${Number(w.amount).toFixed(2)}</TableCell>
-                      <TableCell>${Number((w.wallets as any)?.balance || 0).toFixed(2)}</TableCell>
+                      <TableCell className="font-medium">{w.instructor_name}</TableCell>
+                      <TableCell className="font-bold text-primary">৳{Number(w.amount).toLocaleString()}</TableCell>
+                      <TableCell>৳{w.wallet_balance.toLocaleString()}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground max-w-[200px] truncate">{w.description}</TableCell>
                       <TableCell>{w.created_at ? format(new Date(w.created_at), 'MMM dd, yyyy') : 'N/A'}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="bg-warning/10 text-warning border-warning/30">Pending</Badge>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            size="sm"
+                            variant="default"
+                            className="h-7 text-xs"
+                            onClick={() => approveWithdrawal.mutate(w)}
+                            disabled={approveWithdrawal.isPending || w.wallet_balance < Number(w.amount)}
+                          >
+                            <Check className="h-3 w-3 mr-1" /> Approve
+                          </Button>
+                          <Dialog open={rejectingId === w.id} onOpenChange={(open) => { if (!open) setRejectingId(null); }}>
+                            <DialogTrigger asChild>
+                              <Button size="sm" variant="destructive" className="h-7 text-xs" onClick={() => setRejectingId(w.id)}>
+                                <X className="h-3 w-3 mr-1" /> Reject
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                              <DialogHeader><DialogTitle>Reject Withdrawal</DialogTitle></DialogHeader>
+                              <div className="space-y-3">
+                                <p className="text-sm">Rejecting ৳{Number(w.amount).toLocaleString()} request from {w.instructor_name}</p>
+                                <div className="space-y-1">
+                                  <Label>Reason (optional)</Label>
+                                  <Textarea value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} placeholder="Reason for rejection..." />
+                                </div>
+                                <Button variant="destructive" className="w-full" onClick={() => rejectWithdrawal.mutate({ id: w.id, reason: rejectReason })}>
+                                  Confirm Rejection
+                                </Button>
+                              </div>
+                            </DialogContent>
+                          </Dialog>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -288,33 +359,17 @@ const FinancialsTab = () => {
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Select value={bonusInstructor} onValueChange={setBonusInstructor}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select Instructor" />
-              </SelectTrigger>
+              <SelectTrigger><SelectValue placeholder="Select Instructor" /></SelectTrigger>
               <SelectContent>
                 {instructors?.map(i => (
                   <SelectItem key={i.id} value={i.id}>{i.full_name || i.id}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <Input
-              type="number"
-              placeholder="Bonus Amount ($)"
-              value={bonusAmount}
-              onChange={(e) => setBonusAmount(e.target.value)}
-            />
-            <Textarea
-              placeholder="Reason (e.g., Top Weaving Course)"
-              value={bonusReason}
-              onChange={(e) => setBonusReason(e.target.value)}
-              className="min-h-[40px]"
-            />
+            <Input type="number" placeholder="Bonus Amount (৳)" value={bonusAmount} onChange={(e) => setBonusAmount(e.target.value)} />
+            <Textarea placeholder="Reason (e.g., Top Weaving Course)" value={bonusReason} onChange={(e) => setBonusReason(e.target.value)} className="min-h-[40px]" />
           </div>
-          <Button
-            className="bg-accent text-accent-foreground hover:bg-accent-hover"
-            onClick={() => sendBonus.mutate()}
-            disabled={sendBonus.isPending || !bonusInstructor || !bonusAmount}
-          >
+          <Button className="bg-accent text-accent-foreground hover:bg-accent-hover" onClick={() => sendBonus.mutate()} disabled={sendBonus.isPending || !bonusInstructor || !bonusAmount}>
             Send Bonus
           </Button>
         </CardContent>

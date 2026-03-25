@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,7 +15,7 @@ import UtilityBar from '@/components/layout/UtilityBar';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import BottomNav from '@/components/layout/BottomNav';
-import { Tag, CreditCard, Smartphone, Loader2, Wallet } from 'lucide-react';
+import { Tag, CreditCard, Smartphone, Loader2, Wallet, Building2 } from 'lucide-react';
 import { useWallet } from '@/hooks/useEnrollments';
 
 const Checkout = () => {
@@ -26,7 +27,17 @@ const Checkout = () => {
   const [appliedCoupon, setAppliedCoupon] = useState<any>(null);
   const [couponLoading, setCouponLoading] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('uddoktapay');
+  const [transactionId, setTransactionId] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  // Fetch active payment gateways
+  const { data: activeGateways = [] } = useQuery({
+    queryKey: ['active-payment-gateways'],
+    queryFn: async () => {
+      const { data } = await supabase.from('payment_gateways' as any).select('*').eq('is_active', true);
+      return (data || []) as any[];
+    },
+  });
 
   if (!user) {
     return (
@@ -55,6 +66,28 @@ const Checkout = () => {
       : Math.min(appliedCoupon.discount_value, subtotal)
     : 0;
   const total = Math.max(subtotal - discountAmount, 0);
+
+  // Build dynamic payment options
+  const getGateway = (name: string) => activeGateways.find((g: any) => g.gateway_name === name);
+  const getSendMoneyGateways = () =>
+    activeGateways.filter((g: any) => {
+      const creds = g.credentials || {};
+      return ['bkash', 'nagad', 'rocket'].includes(g.gateway_name) && creds.payment_mode === 'send_money';
+    });
+  const getMerchantGateways = () =>
+    activeGateways.filter((g: any) => {
+      const creds = g.credentials || {};
+      return creds.payment_mode !== 'send_money' && !['bank'].includes(g.gateway_name);
+    });
+  const bankGateway = getGateway('bank');
+
+  const selectedGatewayData = activeGateways.find((g: any) => {
+    const methodName = paymentMethod.replace('_send_money', '');
+    return g.gateway_name === methodName;
+  });
+  const isSendMoneyMethod = paymentMethod.endsWith('_send_money');
+  const sendMoneyNumber = isSendMoneyMethod ? selectedGatewayData?.credentials?.phone_number : null;
+  const sendMoneyAccountType = isSendMoneyMethod ? selectedGatewayData?.credentials?.account_type : null;
 
   const applyCoupon = async () => {
     if (!couponCode.trim()) return;
@@ -112,20 +145,54 @@ const Checkout = () => {
     return `INV-${y}${m}-${rand}`;
   };
 
+  // Credit instructor revenue share for course items
+  const creditInstructorRevenue = async (orderId: string, orderItems: typeof items) => {
+    for (const item of orderItems) {
+      if (item.type === 'course') {
+        const { data: course } = await supabase
+          .from('courses')
+          .select('instructor_id, revenue_share_pct')
+          .eq('id', item.id)
+          .single();
+        if (course?.instructor_id) {
+          const sharePct = Number(course.revenue_share_pct ?? 70);
+          const itemPrice = item.discount_price ?? item.price;
+          const instructorAmount = (itemPrice * sharePct) / 100;
+          if (instructorAmount > 0) {
+            await supabase.rpc('credit_wallet', {
+              _user_id: course.instructor_id,
+              _amount: instructorAmount,
+              _description: `Revenue from order ${orderId.slice(0, 8)}`,
+              _reference_id: orderId,
+            });
+          }
+        }
+      }
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (items.length === 0) return;
+
+    // Validate send money requires transaction ID
+    if (isSendMoneyMethod && !transactionId.trim()) {
+      toast.error('Please enter the Transaction ID after sending money');
+      return;
+    }
+
     setSubmitting(true);
 
     try {
-      // Create order
+      const effectiveMethod = paymentMethod;
       const orderId = crypto.randomUUID();
       const { error: orderError } = await supabase.from('orders').insert({
         id: orderId,
         user_id: user.id,
         total,
-        status: 'pending',
-        payment_method: paymentMethod,
+        status: isSendMoneyMethod ? 'pending' : 'pending',
+        payment_method: effectiveMethod,
+        payment_reference: transactionId || null,
         coupon_code: appliedCoupon?.code || null,
         discount_amount: discountAmount,
       } as any);
@@ -153,7 +220,7 @@ const Checkout = () => {
         billing_email: formData.email,
         billing_phone: formData.phone,
         billing_district: formData.district,
-        payment_method: paymentMethod,
+        payment_method: effectiveMethod,
         payment_status: 'pending',
       });
 
@@ -167,8 +234,8 @@ const Checkout = () => {
         await supabase.from('coupons' as any).update({ used_count: (appliedCoupon.used_count || 0) + 1 }).eq('id', appliedCoupon.id);
       }
 
+      // UddoktaPay (or any merchant API gateway)
       if (paymentMethod === 'uddoktapay' && total > 0) {
-        // Initiate Uddoktapay payment
         const { data: paymentData, error: paymentError } = await supabase.functions.invoke('process-payment', {
           body: {
             orderId,
@@ -179,12 +246,19 @@ const Checkout = () => {
             metadata: { coupon_code: appliedCoupon?.code },
           },
         });
-
         if (paymentError) throw paymentError;
         if (paymentData?.payment_url) {
           window.location.href = paymentData.payment_url;
           return;
         }
+      }
+
+      // Send Money payment -- order stays pending for admin verification
+      if (isSendMoneyMethod && total > 0) {
+        clearCart();
+        toast.success('Order placed! Your payment will be verified by admin.');
+        navigate('/dashboard');
+        return;
       }
 
       // Wallet payment
@@ -214,9 +288,12 @@ const Checkout = () => {
             }, { onConflict: 'user_id,course_id' } as any);
           }
         }
+
+        // Credit instructor revenue share
+        await creditInstructorRevenue(orderId, items);
       }
 
-      // Free order or manual payment
+      // Free order
       if (total === 0) {
         await supabase.from('orders').update({ status: 'completed' } as any).eq('id', orderId);
         await supabase.from('invoices' as any).update({ payment_status: 'paid', paid_at: new Date().toISOString() }).eq('order_id', orderId);
@@ -230,6 +307,7 @@ const Checkout = () => {
             }, { onConflict: 'user_id,course_id' } as any);
           }
         }
+        await creditInstructorRevenue(orderId, items);
       }
 
       clearCart();
@@ -243,6 +321,16 @@ const Checkout = () => {
   };
 
   const update = (field: string, value: string) => setFormData(prev => ({ ...prev, [field]: value }));
+
+  const sendMoneyGateways = getSendMoneyGateways();
+  const gatewayIcons: Record<string, React.ReactNode> = {
+    bkash: <Smartphone className="h-5 w-5 text-pink-600" />,
+    nagad: <Smartphone className="h-5 w-5 text-orange-600" />,
+    rocket: <Smartphone className="h-5 w-5 text-purple-600" />,
+    bank: <Building2 className="h-5 w-5 text-primary" />,
+    uddoktapay: <CreditCard className="h-5 w-5 text-primary" />,
+    sslcommerz: <CreditCard className="h-5 w-5 text-green-600" />,
+  };
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -274,38 +362,89 @@ const Checkout = () => {
               {/* Payment Method */}
               <div className="bg-card border rounded-xl p-6 space-y-4">
                 <h2 className="font-heading font-bold text-lg">Payment Method</h2>
-                <RadioGroup value={paymentMethod} onValueChange={setPaymentMethod} className="space-y-3">
-                  <div className="flex items-center space-x-3 border rounded-lg p-4 cursor-pointer hover:bg-muted/50">
-                    <RadioGroupItem value="uddoktapay" id="uddoktapay" />
-                    <Label htmlFor="uddoktapay" className="flex items-center gap-2 cursor-pointer flex-1">
-                      <Smartphone className="h-5 w-5 text-primary" />
-                      <div>
-                        <p className="font-medium">bKash / Nagad / Rocket</p>
-                        <p className="text-xs text-muted-foreground">Pay via mobile banking (Uddoktapay)</p>
-                      </div>
-                    </Label>
-                  </div>
+                <RadioGroup value={paymentMethod} onValueChange={(v) => { setPaymentMethod(v); setTransactionId(''); }} className="space-y-3">
+                  {/* UddoktaPay (aggregator) */}
+                  {getGateway('uddoktapay') && (
+                    <PaymentOption value="uddoktapay" icon={gatewayIcons.uddoktapay} title="bKash / Nagad / Rocket (Auto)" subtitle="Pay via UddoktaPay gateway" />
+                  )}
+
+                  {/* Send Money options */}
+                  {sendMoneyGateways.map((gw: any) => (
+                    <PaymentOption
+                      key={gw.gateway_name}
+                      value={`${gw.gateway_name}_send_money`}
+                      icon={gatewayIcons[gw.gateway_name]}
+                      title={`${gw.display_name} Send Money`}
+                      subtitle={`Send to: ${gw.credentials?.phone_number || 'N/A'} (${gw.credentials?.account_type || 'Personal'})`}
+                    />
+                  ))}
+
+                  {/* Bank Transfer */}
+                  {bankGateway && (
+                    <PaymentOption
+                      value="bank"
+                      icon={gatewayIcons.bank}
+                      title="Bank Transfer"
+                      subtitle={`${bankGateway.credentials?.bank_name || 'Bank'} — ${bankGateway.credentials?.account_number || ''}`}
+                    />
+                  )}
+
+                  {/* Wallet */}
                   <div className="flex items-center space-x-3 border rounded-lg p-4 cursor-pointer hover:bg-muted/50">
                     <RadioGroupItem value="wallet" id="wallet" disabled={walletBalance <= 0} />
                     <Label htmlFor="wallet" className="flex items-center gap-2 cursor-pointer flex-1">
                       <Wallet className="h-5 w-5 text-primary" />
                       <div>
                         <p className="font-medium">Wallet Balance</p>
-                        <p className="text-xs text-muted-foreground">Available: ৳{walletBalance.toLocaleString()}{walletBalance < total ? ' (insufficient for full payment)' : ''}</p>
+                        <p className="text-xs text-muted-foreground">Available: ৳{walletBalance.toLocaleString()}{walletBalance < total ? ' (insufficient)' : ''}</p>
                       </div>
                     </Label>
                   </div>
-                  <div className="flex items-center space-x-3 border rounded-lg p-4 cursor-pointer hover:bg-muted/50">
-                    <RadioGroupItem value="manual" id="manual" />
-                    <Label htmlFor="manual" className="flex items-center gap-2 cursor-pointer flex-1">
-                      <CreditCard className="h-5 w-5 text-primary" />
-                      <div>
-                        <p className="font-medium">Manual Payment</p>
-                        <p className="text-xs text-muted-foreground">Bank transfer or other methods</p>
-                      </div>
-                    </Label>
-                  </div>
+
+                  {/* Manual fallback if no gateways */}
+                  {activeGateways.length === 0 && (
+                    <PaymentOption value="manual" icon={<CreditCard className="h-5 w-5 text-primary" />} title="Manual Payment" subtitle="Contact admin for payment instructions" />
+                  )}
                 </RadioGroup>
+
+                {/* Send Money Instructions */}
+                {isSendMoneyMethod && sendMoneyNumber && (
+                  <div className="bg-muted rounded-lg p-4 space-y-3">
+                    <div className="text-center">
+                      <p className="text-sm font-medium text-muted-foreground mb-1">Send ৳{total.toLocaleString()} to:</p>
+                      <p className="text-2xl font-bold font-heading text-primary">{sendMoneyNumber}</p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        via {selectedGatewayData?.display_name} Send Money ({sendMoneyAccountType || 'Personal'})
+                      </p>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-sm">Transaction ID *</Label>
+                      <Input
+                        placeholder="Enter your Transaction ID (e.g., TRX1234ABCD)"
+                        value={transactionId}
+                        onChange={(e) => setTransactionId(e.target.value)}
+                        required
+                      />
+                      <p className="text-xs text-muted-foreground">After sending money, enter the Transaction ID you received.</p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Bank Transfer Instructions */}
+                {paymentMethod === 'bank' && bankGateway && (
+                  <div className="bg-muted rounded-lg p-4 space-y-2 text-sm">
+                    <p className="font-medium">Bank Transfer Details:</p>
+                    <p>Bank: {bankGateway.credentials?.bank_name}</p>
+                    <p>Account: {bankGateway.credentials?.account_name}</p>
+                    <p>Number: {bankGateway.credentials?.account_number}</p>
+                    <p>Branch: {bankGateway.credentials?.branch}</p>
+                    {bankGateway.credentials?.routing_number && <p>Routing: {bankGateway.credentials.routing_number}</p>}
+                    <div className="space-y-1 mt-3">
+                      <Label className="text-sm">Transaction Reference</Label>
+                      <Input placeholder="Enter bank reference number" value={transactionId} onChange={(e) => setTransactionId(e.target.value)} />
+                    </div>
+                  </div>
+                )}
               </div>
 
               <Button type="submit" className="w-full h-12 bg-accent hover:bg-accent-hover text-accent-foreground font-semibold" disabled={submitting || items.length === 0}>
@@ -362,5 +501,19 @@ const Checkout = () => {
     </div>
   );
 };
+
+// Helper component
+const PaymentOption = ({ value, icon, title, subtitle }: { value: string; icon: React.ReactNode; title: string; subtitle: string }) => (
+  <div className="flex items-center space-x-3 border rounded-lg p-4 cursor-pointer hover:bg-muted/50">
+    <RadioGroupItem value={value} id={value} />
+    <Label htmlFor={value} className="flex items-center gap-2 cursor-pointer flex-1">
+      {icon}
+      <div>
+        <p className="font-medium">{title}</p>
+        <p className="text-xs text-muted-foreground">{subtitle}</p>
+      </div>
+    </Label>
+  </div>
+);
 
 export default Checkout;
