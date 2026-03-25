@@ -137,6 +137,7 @@ const App = () => (
                   <Route path="media" element={<AdminMedia />} />
                   <Route path="menus" element={<AdminMenus />} />
                   <Route path="appearance" element={<AdminAppearance />} />
+                  <Route path="certificates" element={<AdminCertificates />} />
                   <Route path="hero-slides" element={<AdminHeroSlides />} />
                   <Route path="settings" element={<AdminSettings />} />
                   <Route path="activity" element={<AdminActivity />} />
