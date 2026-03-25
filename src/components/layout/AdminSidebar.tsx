@@ -1,21 +1,11 @@
-import { LayoutDashboard, Users, BookOpen, Image, Activity, LogOut, GraduationCap, Tag, Wallet, FileText, PenTool, ImageIcon, Menu, Palette, Video, HelpCircle, ClipboardList, Award, Settings, ChevronDown, BarChart3, UserCog, CheckSquare, DollarSign, Shield, MessageSquare } from 'lucide-react';
+import { LayoutDashboard, Users, BookOpen, Image, Activity, LogOut, GraduationCap, Tag, Wallet, FileText, PenTool, ImageIcon, Menu, Palette, Video, HelpCircle, ClipboardList, Award, Settings, ChevronDown, BarChart3, UserCog, CheckSquare, DollarSign, Shield, MessageSquare, Wrench, Mail, CreditCard, ReceiptText } from 'lucide-react';
 import { NavLink } from '@/components/NavLink';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import {
-  Sidebar,
-  SidebarContent,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubItem,
-  SidebarMenuSubButton,
-  SidebarFooter,
-  useSidebar,
+  Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
+  SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubItem,
+  SidebarMenuSubButton, SidebarFooter, useSidebar,
 } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -43,9 +33,19 @@ const cmsSubItems = [
   { title: 'Settings', url: '/admin/cms/settings', icon: Settings },
 ];
 
+const setupSubItems = [
+  { title: 'SMTP', url: '/admin/setup', icon: Mail },
+  { title: 'Email Templates', url: '/admin/setup/email-templates', icon: FileText },
+];
+
+const paymentSubItems = [
+  { title: 'Dashboard', url: '/admin/payment', icon: BarChart3 },
+  { title: 'Settings', url: '/admin/payment/settings', icon: Settings },
+  { title: 'Refunds', url: '/admin/payment/refunds', icon: ReceiptText },
+];
+
 const bottomItems = [
   { title: 'Coupons', url: '/admin/coupons', icon: Tag },
-  { title: 'Wallets', url: '/admin/wallets', icon: Wallet },
   { title: 'Pages', url: '/admin/pages', icon: FileText },
   { title: 'Blog Posts', url: '/admin/posts', icon: PenTool },
   { title: 'Media', url: '/admin/media', icon: ImageIcon },
@@ -55,25 +55,68 @@ const bottomItems = [
   { title: 'Activity Log', url: '/admin/activity', icon: Activity },
 ];
 
+interface CollapsibleMenuProps {
+  label: string;
+  icon: React.ElementType;
+  items: { title: string; url: string; icon: React.ElementType }[];
+  basePath: string;
+  collapsed: boolean;
+  groupClass: string;
+}
+
+const CollapsibleMenu = ({ label, icon: Icon, items, basePath, collapsed, groupClass }: CollapsibleMenuProps) => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const isActive = location.pathname.startsWith(basePath);
+
+  return (
+    <Collapsible defaultOpen={isActive} className={groupClass}>
+      <SidebarMenuItem>
+        <CollapsibleTrigger asChild>
+          <SidebarMenuButton
+            className={`hover:bg-muted/50 cursor-pointer ${isActive ? 'bg-muted text-primary font-medium' : ''}`}
+            onClick={() => { if (!isActive) navigate(items[0].url); }}
+          >
+            <Icon className="mr-2 h-4 w-4" />
+            {!collapsed && (
+              <>
+                <span className="flex-1">{label}</span>
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform group-data-[state=open]/${groupClass.split('/')[1]}:rotate-180`} />
+              </>
+            )}
+          </SidebarMenuButton>
+        </CollapsibleTrigger>
+        {!collapsed && (
+          <CollapsibleContent>
+            <SidebarMenuSub>
+              {items.map(sub => (
+                <SidebarMenuSubItem key={sub.title}>
+                  <SidebarMenuSubButton asChild>
+                    <NavLink to={sub.url} end={sub.url === basePath} className="hover:bg-muted/50 text-xs" activeClassName="bg-muted text-primary font-medium">
+                      <sub.icon className="mr-2 h-3.5 w-3.5" />
+                      <span>{sub.title}</span>
+                    </NavLink>
+                  </SidebarMenuSubButton>
+                </SidebarMenuSubItem>
+              ))}
+            </SidebarMenuSub>
+          </CollapsibleContent>
+        )}
+      </SidebarMenuItem>
+    </Collapsible>
+  );
+};
+
 export function AdminSidebar() {
   const { state } = useSidebar();
   const collapsed = state === 'collapsed';
   const navigate = useNavigate();
-  const location = useLocation();
   const { signOut, profile } = useAuth();
-
-  const isCmsActive = location.pathname.startsWith('/admin/cms');
-  const isInstructorActive = location.pathname.startsWith('/admin/instructors');
 
   const renderNavItem = (item: { title: string; url: string; icon: any }) => (
     <SidebarMenuItem key={item.title}>
       <SidebarMenuButton asChild>
-        <NavLink
-          to={item.url}
-          end={item.url === '/admin'}
-          className="hover:bg-muted/50"
-          activeClassName="bg-muted text-primary font-medium"
-        >
+        <NavLink to={item.url} end={item.url === '/admin'} className="hover:bg-muted/50" activeClassName="bg-muted text-primary font-medium">
           <item.icon className="mr-2 h-4 w-4" />
           {!collapsed && <span>{item.title}</span>}
         </NavLink>
@@ -98,93 +141,10 @@ export function AdminSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {topItems.map(renderNavItem)}
-
-              {/* Instructor Management Collapsible Sub-menu */}
-              <Collapsible defaultOpen={isInstructorActive} className="group/collapsible-inst">
-                <SidebarMenuItem>
-                  <CollapsibleTrigger asChild>
-                    <SidebarMenuButton
-                      className={`hover:bg-muted/50 cursor-pointer ${isInstructorActive ? 'bg-muted text-primary font-medium' : ''}`}
-                      onClick={() => {
-                        if (!isInstructorActive) navigate('/admin/instructors');
-                      }}
-                    >
-                      <UserCog className="mr-2 h-4 w-4" />
-                      {!collapsed && (
-                        <>
-                          <span className="flex-1">Instructor Mgmt</span>
-                          <ChevronDown className="h-3.5 w-3.5 transition-transform group-data-[state=open]/collapsible-inst:rotate-180" />
-                        </>
-                      )}
-                    </SidebarMenuButton>
-                  </CollapsibleTrigger>
-                  {!collapsed && (
-                    <CollapsibleContent>
-                      <SidebarMenuSub>
-                        {instructorSubItems.map((sub) => (
-                          <SidebarMenuSubItem key={sub.title}>
-                            <SidebarMenuSubButton asChild>
-                              <NavLink
-                                to={sub.url}
-                                end={sub.url === '/admin/instructors'}
-                                className="hover:bg-muted/50 text-xs"
-                                activeClassName="bg-muted text-primary font-medium"
-                              >
-                                <sub.icon className="mr-2 h-3.5 w-3.5" />
-                                <span>{sub.title}</span>
-                              </NavLink>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                        ))}
-                      </SidebarMenuSub>
-                    </CollapsibleContent>
-                  )}
-                </SidebarMenuItem>
-              </Collapsible>
-
-              {/* CMS Collapsible Sub-menu */}
-              <Collapsible defaultOpen={isCmsActive} className="group/collapsible">
-                <SidebarMenuItem>
-                  <CollapsibleTrigger asChild>
-                    <SidebarMenuButton
-                      className={`hover:bg-muted/50 cursor-pointer ${isCmsActive ? 'bg-muted text-primary font-medium' : ''}`}
-                      onClick={() => {
-                        if (!isCmsActive) navigate('/admin/cms');
-                      }}
-                    >
-                      <BookOpen className="mr-2 h-4 w-4" />
-                      {!collapsed && (
-                        <>
-                          <span className="flex-1">CMS</span>
-                          <ChevronDown className="h-3.5 w-3.5 transition-transform group-data-[state=open]/collapsible:rotate-180" />
-                        </>
-                      )}
-                    </SidebarMenuButton>
-                  </CollapsibleTrigger>
-                  {!collapsed && (
-                    <CollapsibleContent>
-                      <SidebarMenuSub>
-                        {cmsSubItems.map((sub) => (
-                          <SidebarMenuSubItem key={sub.title}>
-                            <SidebarMenuSubButton asChild>
-                              <NavLink
-                                to={sub.url}
-                                end={sub.url === '/admin/cms'}
-                                className="hover:bg-muted/50 text-xs"
-                                activeClassName="bg-muted text-primary font-medium"
-                              >
-                                <sub.icon className="mr-2 h-3.5 w-3.5" />
-                                <span>{sub.title}</span>
-                              </NavLink>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                        ))}
-                      </SidebarMenuSub>
-                    </CollapsibleContent>
-                  )}
-                </SidebarMenuItem>
-              </Collapsible>
-
+              <CollapsibleMenu label="Instructor Mgmt" icon={UserCog} items={instructorSubItems} basePath="/admin/instructors" collapsed={collapsed} groupClass="group/collapsible-inst" />
+              <CollapsibleMenu label="CMS" icon={BookOpen} items={cmsSubItems} basePath="/admin/cms" collapsed={collapsed} groupClass="group/collapsible-cms" />
+              <CollapsibleMenu label="Setup" icon={Wrench} items={setupSubItems} basePath="/admin/setup" collapsed={collapsed} groupClass="group/collapsible-setup" />
+              <CollapsibleMenu label="Payment" icon={CreditCard} items={paymentSubItems} basePath="/admin/payment" collapsed={collapsed} groupClass="group/collapsible-pay" />
               {bottomItems.map(renderNavItem)}
             </SidebarMenu>
           </SidebarGroupContent>
