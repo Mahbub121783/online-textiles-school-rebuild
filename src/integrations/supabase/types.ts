@@ -372,6 +372,7 @@ export type Database = {
           category_id: number | null
           certificate_template_id: number | null
           certificate_threshold_pct: number | null
+          content_drip_enabled: boolean | null
           created_at: string | null
           description: string | null
           difficulty_level: string | null
@@ -381,8 +382,10 @@ export type Database = {
           id: string
           instructor_id: string | null
           intro_video_url: string | null
+          is_public: boolean | null
           is_published: boolean | null
           language: string | null
+          max_students: number | null
           meta_description: string | null
           meta_title: string | null
           og_image_url: string | null
@@ -403,6 +406,7 @@ export type Database = {
           category_id?: number | null
           certificate_template_id?: number | null
           certificate_threshold_pct?: number | null
+          content_drip_enabled?: boolean | null
           created_at?: string | null
           description?: string | null
           difficulty_level?: string | null
@@ -412,8 +416,10 @@ export type Database = {
           id?: string
           instructor_id?: string | null
           intro_video_url?: string | null
+          is_public?: boolean | null
           is_published?: boolean | null
           language?: string | null
+          max_students?: number | null
           meta_description?: string | null
           meta_title?: string | null
           og_image_url?: string | null
@@ -434,6 +440,7 @@ export type Database = {
           category_id?: number | null
           certificate_template_id?: number | null
           certificate_threshold_pct?: number | null
+          content_drip_enabled?: boolean | null
           created_at?: string | null
           description?: string | null
           difficulty_level?: string | null
@@ -443,8 +450,10 @@ export type Database = {
           id?: string
           instructor_id?: string | null
           intro_video_url?: string | null
+          is_public?: boolean | null
           is_published?: boolean | null
           language?: string | null
+          max_students?: number | null
           meta_description?: string | null
           meta_title?: string | null
           og_image_url?: string | null

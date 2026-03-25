@@ -52,6 +52,7 @@ const AdminPosts = lazy(() => import("./pages/admin/AdminPosts"));
 const AdminMedia = lazy(() => import("./pages/admin/AdminMedia"));
 const AdminMenus = lazy(() => import("./pages/admin/AdminMenus"));
 const AdminAppearance = lazy(() => import("./pages/admin/AdminAppearance"));
+const AdminCertificates = lazy(() => import("./pages/admin/AdminCertificates"));
 const PageEditor = lazy(() => import("./pages/admin/PageEditor"));
 const LessonPlayer = lazy(() => import("./pages/learn/LessonPlayer"));
 const QuizPlayer = lazy(() => import("./pages/quiz/QuizPlayer"));
@@ -136,6 +137,7 @@ const App = () => (
                   <Route path="media" element={<AdminMedia />} />
                   <Route path="menus" element={<AdminMenus />} />
                   <Route path="appearance" element={<AdminAppearance />} />
+                  <Route path="certificates" element={<AdminCertificates />} />
                   <Route path="hero-slides" element={<AdminHeroSlides />} />
                   <Route path="settings" element={<AdminSettings />} />
                   <Route path="activity" element={<AdminActivity />} />
