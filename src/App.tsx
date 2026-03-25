@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -14,7 +14,15 @@ import CourseCatalog from "./pages/courses/CourseCatalog";
 import CourseDetail from "./pages/courses/CourseDetail";
 import CartPage from "./pages/cart/CartPage";
 import Checkout from "./pages/cart/Checkout";
-import Profile from "./pages/Profile";
+import DashboardLayout from "./pages/dashboard/DashboardLayout";
+import DashboardOverview from "./pages/dashboard/DashboardOverview";
+import MyCourses from "./pages/dashboard/MyCourses";
+import MyEbooks from "./pages/dashboard/MyEbooks";
+import WalletPage from "./pages/dashboard/WalletPage";
+import SettingsPage from "./pages/dashboard/SettingsPage";
+import LessonPlayer from "./pages/learn/LessonPlayer";
+import EbookCatalog from "./pages/ebooks/EbookCatalog";
+import EbookDetail from "./pages/ebooks/EbookDetail";
 
 const queryClient = new QueryClient();
 
@@ -29,13 +37,23 @@ const App = () => (
             <Route path="/" element={<Index />} />
             <Route path="/courses" element={<CourseCatalog />} />
             <Route path="/courses/:slug" element={<CourseDetail />} />
+            <Route path="/ebooks" element={<EbookCatalog />} />
+            <Route path="/ebooks/:slug" element={<EbookDetail />} />
             <Route path="/cart" element={<CartPage />} />
             <Route path="/checkout" element={<Checkout />} />
             <Route path="/auth/login" element={<Login />} />
             <Route path="/auth/register" element={<Register />} />
             <Route path="/auth/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
-            <Route path="/profile" element={<Profile />} />
+            <Route path="/profile" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/dashboard" element={<DashboardLayout />}>
+              <Route index element={<DashboardOverview />} />
+              <Route path="courses" element={<MyCourses />} />
+              <Route path="ebooks" element={<MyEbooks />} />
+              <Route path="wallet" element={<WalletPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+            </Route>
+            <Route path="/learn/:courseSlug/:lessonId" element={<LessonPlayer />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>

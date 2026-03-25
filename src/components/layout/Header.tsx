@@ -136,7 +136,7 @@ const Header = () => {
             <div className="border-t pt-3 mt-3 space-y-2">
               {user ? (
                 <>
-                  <Button variant="outline" className="w-full" onClick={() => { navigate('/profile'); setMobileMenuOpen(false); }}>My Profile</Button>
+                  <Button variant="outline" className="w-full" onClick={() => { navigate('/dashboard'); setMobileMenuOpen(false); }}>Dashboard</Button>
                   <Button variant="ghost" className="w-full" onClick={() => { signOut(); setMobileMenuOpen(false); }}>Sign Out</Button>
                 </>
               ) : (
