@@ -41,6 +41,7 @@ const setupSubItems = [
 
 const paymentSubItems = [
   { title: 'Dashboard', url: '/admin/payment', icon: BarChart3 },
+  { title: 'Orders', url: '/admin/orders', icon: ShoppingCart },
   { title: 'Settings', url: '/admin/payment/settings', icon: Settings },
   { title: 'Refunds', url: '/admin/payment/refunds', icon: ReceiptText },
 ];
