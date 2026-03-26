@@ -384,7 +384,7 @@ const Checkout = () => {
                   )}
 
                   {/* UddoktaPay */}
-                  {getGateway('uddoktapay') && (
+                  {getActiveGateway('uddoktapay') && (
                     <PaymentOption value="uddoktapay" icon={gatewayIcons.uddoktapay} title="bKash / Nagad / Rocket (Auto)" subtitle="Pay via UddoktaPay gateway" />
                   )}
 
