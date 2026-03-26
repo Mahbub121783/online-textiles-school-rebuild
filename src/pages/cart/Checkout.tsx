@@ -175,8 +175,9 @@ const Checkout = () => {
     e.preventDefault();
     if (items.length === 0) return;
 
-    // Validate send money requires transaction ID
-    if (isSendMoneyMethod && !transactionId.trim()) {
+    // Validate send money / manual / bank requires transaction ID
+    const needsTxId = isSendMoneyMethod || paymentMethod === 'manual' || paymentMethod === 'bank';
+    if (needsTxId && !transactionId.trim()) {
       toast.error('Please enter the Transaction ID after sending money');
       return;
     }
