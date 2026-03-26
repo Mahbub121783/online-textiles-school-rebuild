@@ -201,17 +201,22 @@ const Checkout = () => {
       } as any);
       if (orderError) throw orderError;
 
-      // Create order items
+      // Create order items — MUST check for errors
       const orderItems = items.map((item) => ({
         order_id: orderId,
         item_id: item.id,
         item_type: item.type,
         price: item.discount_price ?? item.price,
       }));
-      await supabase.from('order_items').insert(orderItems);
+      const { error: itemsError } = await supabase.from('order_items').insert(orderItems);
+      if (itemsError) {
+        // Rollback: delete the order
+        await supabase.from('orders').delete().eq('id', orderId);
+        throw new Error(`Failed to save order items: ${itemsError.message}`);
+      }
 
-      // Create invoice
-      await supabase.from('invoices' as any).insert({
+      // Create invoice — MUST check for errors
+      const { error: invoiceError } = await supabase.from('invoices' as any).insert({
         invoice_number: generateInvoiceNumber(),
         order_id: orderId,
         user_id: user.id,
@@ -226,6 +231,9 @@ const Checkout = () => {
         payment_method: effectiveMethod,
         payment_status: 'pending',
       });
+      if (invoiceError) {
+        console.error('Invoice creation failed:', invoiceError);
+      }
 
       // Record coupon usage
       if (appliedCoupon) {
@@ -267,18 +275,13 @@ const Checkout = () => {
           link: '/dashboard/orders',
         });
 
-        // Notify admins
-        const { data: adminRoles } = await supabase.from('user_roles').select('user_id').in('role', ['admin', 'super_admin']);
-        if (adminRoles?.length) {
-          const adminNotifications = adminRoles.map((r: any) => ({
-            user_id: r.user_id,
-            type: 'order',
-            title: 'New Order Received',
-            message: `New order #${orderId.slice(0, 8)} from ${formData.fullName} requires verification.`,
-            link: '/admin/orders',
-          }));
-          await supabase.from('notifications').insert(adminNotifications);
-        }
+        // Notify admins via security-definer function (students can't insert notifications for other users)
+        await supabase.rpc('notify_admins', {
+          _type: 'order',
+          _title: 'New Order Received',
+          _message: `New order #${orderId.slice(0, 8)} from ${formData.fullName} requires verification.`,
+          _link: '/admin/orders',
+        });
 
         clearCart();
         toast.success('Order placed! Your payment will be verified by admin.');

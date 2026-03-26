@@ -2167,6 +2167,15 @@ export type Database = {
         Args: { _ebook_id: string }
         Returns: undefined
       }
+      notify_admins: {
+        Args: {
+          _link?: string
+          _message: string
+          _title: string
+          _type: string
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role:
