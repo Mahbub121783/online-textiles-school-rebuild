@@ -379,7 +379,7 @@ const Checkout = () => {
                   </div>
 
                   {/* SSLCommerz */}
-                  {getGateway('sslcommerz') && (
+                  {getActiveGateway('sslcommerz') && (
                     <PaymentOption value="sslcommerz" icon={gatewayIcons.sslcommerz} title="SSLCommerz" subtitle="Pay via SSLCommerz gateway (Cards, MFS, Net Banking)" />
                   )}
 
