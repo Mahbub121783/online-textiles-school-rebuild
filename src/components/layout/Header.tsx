@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/useAuth';
 import { useCartStore } from '@/stores/cartStore';
+import NotificationBell from '@/components/layout/NotificationBell';
 import { COURSE_CATEGORIES } from '@/lib/constants';
 import OTSLogo from '@/assets/OTS_LOGO.png';
 
