@@ -45,6 +45,8 @@ const Checkout = () => {
     },
   });
   const activeGateways = allGateways.filter((g: any) => g.is_active);
+  const { data: walletData } = useWallet();
+  const walletBalance = Number(walletData?.balance ?? 0);
 
   if (!user) {
     return (
@@ -64,8 +66,7 @@ const Checkout = () => {
     );
   }
 
-  const { data: walletData } = useWallet();
-  const walletBalance = Number(walletData?.balance ?? 0);
+
   const subtotal = getTotal();
   const discountAmount = appliedCoupon
     ? appliedCoupon.discount_type === 'percentage'
