@@ -296,6 +296,7 @@ const LessonPlayer = () => {
                     {hasAssignments && <TabsTrigger value="assignments" className="text-xs">Assignments ({linkedAssignments.length})</TabsTrigger>}
                     {hasResources && <TabsTrigger value="materials" className="text-xs">Materials ({resources.length})</TabsTrigger>}
                     {hasLiveClass && <TabsTrigger value="live" className="text-xs">Live Class</TabsTrigger>}
+                    <TabsTrigger value="qa" className="text-xs">Q&A ({discussions.length})</TabsTrigger>
                   </TabsList>
 
                   <TabsContent value="overview" className="mt-3 space-y-4">
