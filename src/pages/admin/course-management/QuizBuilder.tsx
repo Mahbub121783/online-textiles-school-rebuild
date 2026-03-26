@@ -161,7 +161,7 @@ const QuizBuilder = ({ quizId, onBack }: Props) => {
       if (!quiz.title.trim()) throw new Error('Title is required');
       const quizCount = await supabase.from('quizzes').select('id', { count: 'exact', head: true });
       const quizPayload: any = {
-        title: quiz.title, course_id: quiz.course_id, description: quiz.description,
+        title: quiz.title, course_id: quiz.course_id || null, description: quiz.description,
         pass_percentage: quiz.pass_percentage, max_attempts: quiz.max_attempts,
         time_limit_minutes: quiz.time_limit_minutes, is_published: quiz.is_published,
         status: quiz.status, timer_mode: quiz.timer_mode,
