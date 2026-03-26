@@ -1,112 +1,70 @@
 
 
-## Plan: Advanced E-Book Reader with DRM, Reading Progress & Premium UI
+## Plan: E-Book System Full Audit & Improvements
 
-### Current State
-- Purchase-to-read flow exists: order_items + ebook-secure-access edge function with token-based access
-- MyEbooks page shows purchased titles with "Read Now" linking to EbookDetail
-- EbookDetail renders purchased ebooks in a basic iframe with the raw Cloudinary URL
-- No reading progress tracking, no reader UI controls, no DRM beyond token gating
-- The iframe approach exposes the file URL in browser DevTools network tab
+### Issues Found
 
-### Problem
-The current iframe-based reader provides zero content protection (URL visible in network tab), no reading experience features, and no session persistence. The file URL, once obtained, can be shared freely.
+**Critical Bugs:**
+1. **Double token consumption in EbookReader** — `loadPdf()` first calls `supabase.functions.invoke('stream_file')` (line 91) which consumes the token but fails to parse binary as JSON, then attempts a raw `fetch` with the same already-used token. The fallback generates a 2nd token, wasting the first.
+2. **Missing `increment_ebook_download` DB function** — Edge function calls `rpc("increment_ebook_download")` but no such function exists in the database. Silently fails due to `.catch(() => {})`.
+3. **`file_url` leaks to client** — `EbookCatalog` uses `select('*')` and `MyEbooks` uses `select('*')`, exposing `file_url` to the browser. Only RLS hides it from non-admins, but the current user is super_admin so it's visible in network tab.
 
-### Architecture
+**UX/Security Issues:**
+4. No touch/swipe support on mobile reader.
+5. No smooth page transition animations.
+6. No table of contents or bookmark feature.
+7. Reader has no "last read" indicator on the My eBooks page (progress % not shown).
+8. EbookCatalog has no category filter dropdown.
+9. No loading skeleton for EbookDetail page.
 
-**Approach: Client-side PDF.js renderer** — instead of passing a raw URL to an iframe (which exposes the file), the edge function will **proxy the file bytes** directly. The client receives raw binary data (never a URL) and renders it page-by-page using PDF.js canvas rendering. This makes the content exist only in memory, never as a downloadable link.
+### Implementation Plan
 
-```text
-Student clicks "Read Now"
-  → Edge function validates token + purchase
-  → Edge function fetches PDF from Cloudinary
-  → Streams raw bytes back (Content-Type: application/pdf)
-  → Client receives ArrayBuffer (no URL exposed)
-  → PDF.js renders pages to <canvas> elements
-  → Canvas cannot be easily saved/shared
-```
+**1. Fix EbookReader loadPdf (critical)**
+- Remove the wasteful `supabase.functions.invoke` call for `stream_file`
+- Go directly to raw `fetch` with a single token
+- Cleaner error handling
 
-### Database Changes
-
-**Create `ebook_reading_progress` table:**
+**2. Create `increment_ebook_download` DB function (migration)**
 ```sql
-CREATE TABLE ebook_reading_progress (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  ebook_id uuid NOT NULL REFERENCES ebooks(id) ON DELETE CASCADE,
-  current_page integer DEFAULT 1,
-  total_pages integer DEFAULT 0,
-  progress_pct numeric DEFAULT 0,
-  reading_mode text DEFAULT 'light',
-  font_size integer DEFAULT 16,
-  brightness integer DEFAULT 100,
-  highlights jsonb DEFAULT '[]',
-  notes jsonb DEFAULT '[]',
-  updated_at timestamptz DEFAULT now(),
-  UNIQUE(user_id, ebook_id)
-);
-ALTER TABLE ebook_reading_progress ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Users manage own reading progress" ON ebook_reading_progress
-  FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+CREATE OR REPLACE FUNCTION increment_ebook_download(_ebook_id uuid)
+RETURNS void LANGUAGE sql SECURITY DEFINER AS $$
+  UPDATE ebooks SET download_count = COALESCE(download_count, 0) + 1 WHERE id = _ebook_id;
+$$;
 ```
 
-### Edge Function Update: `ebook-secure-access`
+**3. Secure client-side queries**
+- `EbookCatalog`: explicitly select columns excluding `file_url`
+- `MyEbooks`: explicitly select columns excluding `file_url`
+- `EbookDetail`: already excludes `file_url` (good)
 
-Add a new action `stream_file`:
-- Validates token (same as access_file)
-- Fetches the actual PDF from Cloudinary using `fetch(file_url)`
-- Returns the raw bytes with `Content-Type: application/pdf`, `Content-Disposition: inline`, and cache-busting headers
-- The URL is never sent to the client — only binary data
+**4. Mobile touch/swipe navigation**
+- Add touch event handlers (touchstart/touchend) to detect left/right swipe for page turns
+- Smooth canvas fade transition between pages
 
-### New Component: `EbookReader.tsx`
+**5. Reading progress on My eBooks**
+- Query `ebook_reading_progress` in `MyEbooks` and display a progress bar under each book card
+- Show "Resume from page X" label
 
-A full-screen, premium reading interface with:
+**6. Category filter on EbookCatalog**
+- Fetch categories and add a dropdown filter alongside search
 
-**Display Controls:**
-- Light / Night (dark) / Sepia mode toggle
-- Font size slider (affects text overlay readability settings)
-- Brightness control via CSS filter on the canvas
-
-**Navigation:**
-- Page-by-page rendering via PDF.js
-- Page number input for direct jump
-- Previous/Next buttons and keyboard arrow support
-- Progress bar at the bottom showing % read
-
-**Annotations (stored in `ebook_reading_progress.highlights` and `.notes` as JSONB):**
-- Text selection creates highlight (stored as page + coordinates)
-- Notes panel to add/view notes per page
-
-**Session Persistence:**
-- On page turn: debounced save of `current_page`, `progress_pct`, `reading_mode`, `font_size` to `ebook_reading_progress`
-- On open: restore last position automatically
-
-**DRM Protections:**
-- Right-click disabled on reader container
-- `user-select: none` on canvas container
-- Print media query hides content: `@media print { .reader { display: none } }`
-- No download button, no URL exposure
-- `contextmenu` event blocked
-- Canvas rendering (not selectable text)
-
-### Route Addition
-
-Add `/read/:ebookId` route in App.tsx pointing to the new EbookReader component. MyEbooks and EbookDetail "Read Now" buttons navigate here instead of loading inline iframe.
+**7. Edge function cleanup**
+- Remove duplicated `access_file` legacy action (consolidate into `stream_file`)
+- Add rate limiting comment for future
 
 ### Files to Create/Modify
 
 | Action | File | Purpose |
 |--------|------|---------|
-| Migration | SQL | Create `ebook_reading_progress` table |
-| Rewrite | `supabase/functions/ebook-secure-access/index.ts` | Add `stream_file` action that proxies PDF bytes |
-| Create | `src/pages/ebooks/EbookReader.tsx` | Full-screen premium reader with PDF.js, DRM, annotations, progress |
-| Edit | `src/App.tsx` | Add `/read/:ebookId` route |
-| Edit | `src/pages/ebooks/EbookDetail.tsx` | Change "Read Now" to navigate to `/read/:ebookId` |
-| Edit | `src/pages/dashboard/MyEbooks.tsx` | Change "Read Now" to navigate to `/read/:ebookId` |
+| Migration | SQL | Create `increment_ebook_download` function |
+| Edit | `src/pages/ebooks/EbookReader.tsx` | Fix double-token bug, add swipe, page transitions |
+| Edit | `src/pages/ebooks/EbookCatalog.tsx` | Exclude `file_url`, add category filter |
+| Edit | `src/pages/dashboard/MyEbooks.tsx` | Exclude `file_url`, show reading progress |
+| Edit | `supabase/functions/ebook-secure-access/index.ts` | Remove legacy `access_file`, clean up |
 
 ### Implementation Sequence
-1. Database migration for reading progress table
-2. Update edge function with `stream_file` action
-3. Build EbookReader component with PDF.js, controls, DRM, and progress persistence
-4. Wire up routes and update existing Read Now buttons
+1. Database migration (create increment function)
+2. Fix EbookReader double-token bug + add swipe + transitions
+3. Secure EbookCatalog and MyEbooks queries + add progress/filter UI
+4. Clean up edge function
 
