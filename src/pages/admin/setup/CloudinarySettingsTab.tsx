@@ -72,7 +72,7 @@ const CloudinarySettingsTab = () => {
         cloud_name: form.cloud_name.trim(),
         api_key: form.api_key.trim(),
         api_secret: form.api_secret.trim(),
-        upload_preset: form.upload_preset.trim(),
+        upload_preset: 'ml_default',
         is_primary: form.is_primary,
         updated_at: new Date().toISOString(),
       };
