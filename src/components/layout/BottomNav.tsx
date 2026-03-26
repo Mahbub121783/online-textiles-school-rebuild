@@ -10,7 +10,7 @@ const BottomNav = () => {
     { label: 'Home', icon: Home, href: '/' },
     { label: 'Courses', icon: BookOpen, href: '/courses' },
     { label: 'Cart', icon: ShoppingCart, href: '/cart', badge: itemCount },
-    { label: 'Alerts', icon: Bell, href: '/notifications' },
+    { label: 'Alerts', icon: Bell, href: '/dashboard/notifications' },
     { label: 'Profile', icon: User, href: '/dashboard' },
   ];
 
