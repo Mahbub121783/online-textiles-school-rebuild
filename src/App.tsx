@@ -29,6 +29,7 @@ const AssignmentsPage = lazy(() => import("./pages/dashboard/AssignmentsPage"));
 const CertificatesPage = lazy(() => import("./pages/dashboard/CertificatesPage"));
 const ReferralsPage = lazy(() => import("./pages/dashboard/ReferralsPage"));
 const InvoicesPage = lazy(() => import("./pages/dashboard/InvoicesPage"));
+const OrdersPage = lazy(() => import("./pages/dashboard/OrdersPage"));
 const NotificationsPage = lazy(() => import("./pages/dashboard/NotificationsPage"));
 const InstructorLayout = lazy(() => import("./pages/instructor/InstructorLayout"));
 const InstructorDashboard = lazy(() => import("./pages/instructor/InstructorDashboard"));
