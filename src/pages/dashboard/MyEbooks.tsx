@@ -65,7 +65,7 @@ const MyEbooks = () => {
               <div className="p-3">
                 <h3 className="font-heading font-bold text-sm line-clamp-2 mb-1">{ebook.title}</h3>
                 <p className="text-xs text-muted-foreground mb-2">{ebook.author}</p>
-                <Button size="sm" className="w-full" onClick={() => navigate(`/ebooks/${ebook.slug}`)}>
+                <Button size="sm" className="w-full" onClick={() => navigate(`/read/${ebook.id}`)}>
                   Read Now
                 </Button>
               </div>

@@ -1,11 +1,10 @@
-import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useCartStore } from '@/stores/cartStore';
 import { Button } from '@/components/ui/button';
-import { ShoppingCart, BookOpen, ArrowLeft, Loader2 } from 'lucide-react';
+import { ShoppingCart, BookOpen, ArrowLeft } from 'lucide-react';
 import SEOHead from '@/components/SEOHead';
 import UtilityBar from '@/components/layout/UtilityBar';
 import Header from '@/components/layout/Header';
@@ -18,8 +17,6 @@ const EbookDetail = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { addItem, items } = useCartStore();
-  const [secureUrl, setSecureUrl] = useState<string | null>(null);
-  const [loadingReader, setLoadingReader] = useState(false);
 
   // Exclude file_url from client query — anti-piracy
   const { data: ebook, isLoading } = useQuery({
@@ -51,28 +48,9 @@ const EbookDetail = () => {
     },
   });
 
-  const handleReadNow = async () => {
-    if (!ebook || !user) return;
-    setLoadingReader(true);
-    try {
-      // Step 1: Generate a short-lived token
-      const { data: tokenData, error: tokenError } = await supabase.functions.invoke('ebook-secure-access', {
-        body: { action: 'generate_token', ebook_id: ebook.id },
-      });
-      if (tokenError || tokenData?.error) throw new Error(tokenData?.error || tokenError?.message || 'Token generation failed');
-
-      // Step 2: Use token to get secure file URL
-      const { data: fileData, error: fileError } = await supabase.functions.invoke('ebook-secure-access', {
-        body: { action: 'access_file', ebook_id: ebook.id, token: tokenData.token },
-      });
-      if (fileError || fileData?.error) throw new Error(fileData?.error || fileError?.message || 'File access failed');
-
-      setSecureUrl(fileData.url);
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
-    } finally {
-      setLoadingReader(false);
-    }
+  const handleReadNow = () => {
+    if (!ebook) return;
+    navigate(`/read/${ebook.id}`);
   };
 
   if (isLoading) {
@@ -174,28 +152,13 @@ const EbookDetail = () => {
               )}
 
               {isPurchased ? (
-                <div className="space-y-3">
-                  <Button
-                    size="lg"
-                    className="bg-accent hover:bg-accent-hover text-accent-foreground gap-2"
-                    onClick={handleReadNow}
-                    disabled={loadingReader}
-                  >
-                    {loadingReader ? <Loader2 className="h-5 w-5 animate-spin" /> : <BookOpen className="h-5 w-5" />}
-                    {loadingReader ? 'Loading Reader...' : 'Read Now'}
-                  </Button>
-                  {secureUrl && (
-                    <div className="mt-4 border rounded-xl overflow-hidden" style={{ height: '600px' }}>
-                      <iframe
-                        src={secureUrl}
-                        className="w-full h-full"
-                        title={ebook.title}
-                        sandbox="allow-same-origin allow-scripts"
-                        referrerPolicy="no-referrer"
-                      />
-                    </div>
-                  )}
-                </div>
+                <Button
+                  size="lg"
+                  className="bg-accent hover:bg-accent-hover text-accent-foreground gap-2"
+                  onClick={handleReadNow}
+                >
+                  <BookOpen className="h-5 w-5" /> Read Now
+                </Button>
               ) : (
                 <div className="flex gap-3">
                   <Button

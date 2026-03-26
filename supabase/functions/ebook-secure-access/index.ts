@@ -16,7 +16,6 @@ Deno.serve(async (req) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
 
-    // Authenticate the user
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
@@ -51,7 +50,6 @@ Deno.serve(async (req) => {
         });
       }
 
-      // Verify user purchased this ebook
       const { data: purchase } = await adminClient
         .from("order_items")
         .select("id, orders!inner(user_id, status)")
@@ -62,23 +60,19 @@ Deno.serve(async (req) => {
         .maybeSingle();
 
       if (!purchase) {
-        return new Response(
-          JSON.stringify({ error: "Not purchased" }),
-          {
-            status: 403,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          }
-        );
+        return new Response(JSON.stringify({ error: "Not purchased" }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
       }
 
-      // Generate a crypto-random token
       const tokenBytes = new Uint8Array(32);
       crypto.getRandomValues(tokenBytes);
       const newToken = Array.from(tokenBytes)
         .map((b) => b.toString(16).padStart(2, "0"))
         .join("");
 
-      const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString(); // 5 min
+      const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
 
       const { error: insertError } = await adminClient
         .from("ebook_access_tokens")
@@ -99,19 +93,18 @@ Deno.serve(async (req) => {
         );
       }
 
-      // Increment download count
-      await adminClient.rpc("increment_ebook_download", { _ebook_id: ebook_id }).catch(() => {});
+      await adminClient
+        .rpc("increment_ebook_download", { _ebook_id: ebook_id })
+        .catch(() => {});
 
       return new Response(
         JSON.stringify({ token: newToken, expires_at: expiresAt }),
-        {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        }
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    // ---- Access file with token ----
-    if (action === "access_file") {
+    // ---- Stream file (DRM: proxy bytes, never expose URL) ----
+    if (action === "stream_file") {
       if (!token || !ebook_id) {
         return new Response(
           JSON.stringify({ error: "token and ebook_id required" }),
@@ -122,7 +115,6 @@ Deno.serve(async (req) => {
         );
       }
 
-      // Validate token
       const { data: tokenRow, error: tokenErr } = await adminClient
         .from("ebook_access_tokens")
         .select("*")
@@ -142,15 +134,11 @@ Deno.serve(async (req) => {
         );
       }
 
-      // Check expiry
       if (new Date(tokenRow.expires_at) < new Date()) {
-        return new Response(
-          JSON.stringify({ error: "Token expired" }),
-          {
-            status: 403,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          }
-        );
+        return new Response(JSON.stringify({ error: "Token expired" }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
       }
 
       // Mark as used
@@ -176,8 +164,91 @@ Deno.serve(async (req) => {
         );
       }
 
-      // Return the secure URL (short-lived, one-time use already consumed)
-      // The client will use this URL in an iframe with sandbox restrictions
+      // Fetch the actual file from Cloudinary and proxy bytes
+      const fileResponse = await fetch(ebook.file_url);
+      if (!fileResponse.ok) {
+        return new Response(
+          JSON.stringify({ error: "Failed to fetch file" }),
+          {
+            status: 502,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          }
+        );
+      }
+
+      const fileBytes = await fileResponse.arrayBuffer();
+
+      return new Response(fileBytes, {
+        headers: {
+          ...corsHeaders,
+          "Content-Type": "application/pdf",
+          "Content-Disposition": "inline",
+          "Cache-Control": "no-store, no-cache, must-revalidate",
+          "X-Content-Type-Options": "nosniff",
+          "X-Ebook-Title": encodeURIComponent(ebook.title || "ebook"),
+        },
+      });
+    }
+
+    // ---- Legacy access_file (kept for backward compat) ----
+    if (action === "access_file") {
+      if (!token || !ebook_id) {
+        return new Response(
+          JSON.stringify({ error: "token and ebook_id required" }),
+          {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          }
+        );
+      }
+
+      const { data: tokenRow, error: tokenErr } = await adminClient
+        .from("ebook_access_tokens")
+        .select("*")
+        .eq("token", token)
+        .eq("ebook_id", ebook_id)
+        .eq("user_id", user.id)
+        .eq("used", false)
+        .maybeSingle();
+
+      if (tokenErr || !tokenRow) {
+        return new Response(
+          JSON.stringify({ error: "Invalid or expired token" }),
+          {
+            status: 403,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          }
+        );
+      }
+
+      if (new Date(tokenRow.expires_at) < new Date()) {
+        return new Response(JSON.stringify({ error: "Token expired" }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      await adminClient
+        .from("ebook_access_tokens")
+        .update({ used: true })
+        .eq("id", tokenRow.id);
+
+      const { data: ebook } = await adminClient
+        .from("ebooks")
+        .select("file_url, title")
+        .eq("id", ebook_id)
+        .single();
+
+      if (!ebook?.file_url) {
+        return new Response(
+          JSON.stringify({ error: "File not available" }),
+          {
+            status: 404,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          }
+        );
+      }
+
       return new Response(
         JSON.stringify({ url: ebook.file_url, title: ebook.title }),
         {
@@ -190,13 +261,10 @@ Deno.serve(async (req) => {
       );
     }
 
-    return new Response(
-      JSON.stringify({ error: "Invalid action" }),
-      {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      }
-    );
+    return new Response(JSON.stringify({ error: "Invalid action" }), {
+      status: 400,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   } catch (err) {
     return new Response(
       JSON.stringify({ error: err.message || "Internal error" }),

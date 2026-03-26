@@ -67,6 +67,7 @@ const QuizPlayer = lazy(() => import("./pages/quiz/QuizPlayer"));
 const AssignmentSubmit = lazy(() => import("./pages/assignment/AssignmentSubmit"));
 const EbookCatalog = lazy(() => import("./pages/ebooks/EbookCatalog"));
 const EbookDetail = lazy(() => import("./pages/ebooks/EbookDetail"));
+const EbookReader = lazy(() => import("./pages/ebooks/EbookReader"));
 const PaymentSuccess = lazy(() => import("./pages/payment/PaymentSuccess"));
 const PaymentCancel = lazy(() => import("./pages/payment/PaymentCancel"));
 const DynamicPage = lazy(() => import("./pages/cms/DynamicPage"));
@@ -170,6 +171,7 @@ const App = () => (
                 <Route path="/learn/:courseSlug/:lessonId" element={<LessonPlayer />} />
                 <Route path="/quiz/:quizId" element={<QuizPlayer />} />
                 <Route path="/assignment/:assignmentId" element={<AssignmentSubmit />} />
+                <Route path="/read/:ebookId" element={<EbookReader />} />
                 {/* Dynamic CMS pages - must be before 404 */}
                 <Route path="/:slug" element={<DynamicPage />} />
                 <Route path="*" element={<NotFound />} />

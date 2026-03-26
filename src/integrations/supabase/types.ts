@@ -674,6 +674,59 @@ export type Database = {
           },
         ]
       }
+      ebook_reading_progress: {
+        Row: {
+          brightness: number | null
+          current_page: number | null
+          ebook_id: string
+          font_size: number | null
+          highlights: Json | null
+          id: string
+          notes: Json | null
+          progress_pct: number | null
+          reading_mode: string | null
+          total_pages: number | null
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          brightness?: number | null
+          current_page?: number | null
+          ebook_id: string
+          font_size?: number | null
+          highlights?: Json | null
+          id?: string
+          notes?: Json | null
+          progress_pct?: number | null
+          reading_mode?: string | null
+          total_pages?: number | null
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          brightness?: number | null
+          current_page?: number | null
+          ebook_id?: string
+          font_size?: number | null
+          highlights?: Json | null
+          id?: string
+          notes?: Json | null
+          progress_pct?: number | null
+          reading_mode?: string | null
+          total_pages?: number | null
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ebook_reading_progress_ebook_id_fkey"
+            columns: ["ebook_id"]
+            isOneToOne: false
+            referencedRelation: "ebooks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ebooks: {
         Row: {
           age_restriction: string | null
