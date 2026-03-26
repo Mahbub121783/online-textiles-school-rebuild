@@ -1,141 +1,132 @@
 
 
-## Plan: Decouple Quiz/Assignment from Courses, Add Lesson-Level Linking, and Advanced Gradebook
+## Plan: Lesson Management Architecture Refinement
 
 ### Overview
-Three major changes: (1) make quizzes and assignments independent of courses, (2) allow linking them to lessons via a picker UI, and (3) build an advanced gradebook with weighted scoring and manual overrides.
+Complete redesign of the admin Lessons tab into a full-featured "Lesson Library" with independent lesson creation, live class links, drip scheduling, resource management, material attachment system, admin preview, and an enhanced student-facing lesson player.
 
-### 1. Database Migration — Make `course_id` Nullable
+### 1. Database Migration — New Columns on `lessons` Table
 
-Both `quizzes.course_id` and `assignments.course_id` are currently `NOT NULL` with a foreign key to `courses`. We need to make them nullable so quizzes/assignments can exist independently.
-
-Additionally, create a new `lesson_materials` junction table to link quizzes/assignments to lessons, and a `gradebook_manual_marks` table for instructor manual entries.
+Add columns to support independent lessons, live classes, drip scheduling, and multi-resource storage:
 
 ```sql
--- Make course_id nullable
-ALTER TABLE public.quizzes ALTER COLUMN course_id DROP NOT NULL;
-ALTER TABLE public.assignments ALTER COLUMN course_id DROP NOT NULL;
+-- Make section_id nullable so lessons can exist independently
+ALTER TABLE public.lessons ALTER COLUMN section_id DROP NOT NULL;
 
--- Junction table: link quizzes/assignments to lessons
-CREATE TABLE public.lesson_materials (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  lesson_id uuid NOT NULL REFERENCES public.lessons(id) ON DELETE CASCADE,
-  material_type text NOT NULL CHECK (material_type IN ('quiz', 'assignment')),
-  material_id uuid NOT NULL,
-  sort_order integer DEFAULT 0,
-  created_at timestamptz DEFAULT now(),
-  UNIQUE(lesson_id, material_type, material_id)
-);
-ALTER TABLE public.lesson_materials ENABLE ROW LEVEL SECURITY;
--- RLS: viewable by all, manageable by instructors/admins
-
--- Manual marks table for gradebook
-CREATE TABLE public.gradebook_manual_marks (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid NOT NULL,
-  course_id uuid NOT NULL REFERENCES public.courses(id) ON DELETE CASCADE,
-  label text NOT NULL DEFAULT 'Participation',
-  score numeric NOT NULL DEFAULT 0,
-  max_score numeric NOT NULL DEFAULT 100,
-  notes text,
-  created_at timestamptz DEFAULT now(),
-  updated_by uuid,
-  UNIQUE(user_id, course_id, label)
-);
-ALTER TABLE public.gradebook_manual_marks ENABLE ROW LEVEL SECURITY;
--- RLS: admins/instructors can manage, students can view own
+-- Add new fields
+ALTER TABLE public.lessons
+  ADD COLUMN IF NOT EXISTS live_class_url text,
+  ADD COLUMN IF NOT EXISTS live_class_platform text DEFAULT 'zoom',
+  ADD COLUMN IF NOT EXISTS status text DEFAULT 'draft',
+  ADD COLUMN IF NOT EXISTS scheduled_unlock_at timestamptz,
+  ADD COLUMN IF NOT EXISTS resources jsonb DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS created_at timestamptz DEFAULT now();
 ```
 
-### 2. Quiz Builder & Dashboard — Remove Mandatory Course Selection
+- `live_class_url` / `live_class_platform`: Google Meet, Zoom, etc.
+- `status`: 'draft' | 'published' | 'locked'
+- `scheduled_unlock_at`: drip content — auto-unlock at date/time
+- `resources`: JSON array of `{ name, url, type }` objects for multiple attachments per lesson
+- `section_id` becomes nullable so lessons can live in the "Lesson Library" unassigned
 
-**Files: `QuizBuilder.tsx`, `QuizDashboard.tsx`**
-
-- Change the course select from required to optional (add an "Independent / No Course" option)
-- Update validation: `if (!quiz.title.trim()) throw new Error('Title required')` — remove the `!quiz.course_id` check
-- In QuizDashboard, show "Independent" badge when `course_id` is null
-- Update RLS policy for quizzes to allow creating quizzes without a course_id (admin/instructor only)
-
-### 3. Assignment Tab — Remove Mandatory Course Selection
-
-**File: `AssignmentTab.tsx`**
-
-- Same pattern: add "Independent" option to course select, remove the `!form.course_id` validation requirement
-- Show "Independent" badge in the table when no course is linked
-
-### 4. Lesson Maker — Add "Attach Quiz" and "Attach Assignment" Buttons
-
-**File: `LessonMakerTab.tsx`**
-
-- Add two new buttons in each lesson row or in the lesson edit dialog: "Add Quiz" and "Add Assignment"
-- Each opens a **picker modal** with:
-  - A search bar filtering existing quizzes/assignments by title
-  - A scrollable list showing title + status
-  - Click to link (insert into `lesson_materials`)
-- Show currently linked materials as badges/chips in the lesson row with remove capability
-- Query `lesson_materials` joined with `quizzes`/`assignments` to display linked items
-
-### 5. Advanced Gradebook
-
-**File: `GradebookTab.tsx` — major rewrite**
-
-Current state: simple table showing quiz avg and assignment avg per enrollment. New design:
-
-- **Per-student expandable row** showing:
-  - All linked quiz scores (quiz title, score, percentage)
-  - All linked assignment scores (title, score/max)
-  - Manual marks section
-  - Weighted total normalized to 100
-
-- **Automated weighting logic:**
-  - Fetch all quizzes and assignments linked to the course (via `course_id` or via `lesson_materials → lessons → course_sections → course`)
-  - Calculate: `Quiz Weight (40%) + Assignment Weight (40%) + Manual Marks (20%)` (configurable)
-  - Normalize each category to its percentage of 100
-
-- **Manual marks feature:**
-  - "Add Manual Mark" button per student opening a small form (label, score, max_score)
-  - Saves to `gradebook_manual_marks` table
-  - Inline edit/delete existing manual marks
-
-- **Final grade column:** Shows computed total out of 100 with color-coded badge (green ≥ 80, yellow ≥ 60, red < 60)
-
-- **Export option** (future): CSV download of the gradebook
-
-### 6. RLS Policies for New Tables
+Update RLS to allow instructors/admins to manage lessons with `section_id IS NULL`:
 
 ```sql
--- lesson_materials: viewable by all authenticated, manageable by course instructors/admins
-CREATE POLICY "Anyone can view lesson materials" ON public.lesson_materials
-  FOR SELECT USING (true);
-CREATE POLICY "Instructors manage lesson materials" ON public.lesson_materials
+DROP POLICY IF EXISTS "Instructors can manage lessons" ON public.lessons;
+CREATE POLICY "Instructors can manage lessons" ON public.lessons
   FOR ALL USING (
-    EXISTS (SELECT 1 FROM lessons l JOIN course_sections cs ON cs.id = l.section_id
-            JOIN courses c ON c.id = cs.course_id
-            WHERE l.id = lesson_materials.lesson_id AND c.instructor_id = auth.uid())
-    OR has_role(auth.uid(), 'admin') OR has_role(auth.uid(), 'super_admin')
+    (section_id IS NOT NULL AND EXISTS (
+      SELECT 1 FROM course_sections cs JOIN courses c ON c.id = cs.course_id
+      WHERE cs.id = lessons.section_id AND c.instructor_id = auth.uid()
+    ))
+    OR has_role(auth.uid(), 'admin')
+    OR has_role(auth.uid(), 'super_admin')
+    OR has_role(auth.uid(), 'instructor')
+  )
+  WITH CHECK (
+    (section_id IS NOT NULL AND EXISTS (
+      SELECT 1 FROM course_sections cs JOIN courses c ON c.id = cs.course_id
+      WHERE cs.id = lessons.section_id AND c.instructor_id = auth.uid()
+    ))
+    OR has_role(auth.uid(), 'admin')
+    OR has_role(auth.uid(), 'super_admin')
+    OR has_role(auth.uid(), 'instructor')
   );
-
--- gradebook_manual_marks: instructors/admins manage, students view own
-CREATE POLICY "Students view own marks" ON public.gradebook_manual_marks
-  FOR SELECT USING (auth.uid() = user_id OR has_role(auth.uid(), 'admin') OR has_role(auth.uid(), 'super_admin'));
-CREATE POLICY "Instructors manage marks" ON public.gradebook_manual_marks
-  FOR ALL USING (has_role(auth.uid(), 'admin') OR has_role(auth.uid(), 'super_admin') OR has_role(auth.uid(), 'instructor'));
 ```
 
-### Files to Create/Edit
+### 2. Rewrite `LessonMakerTab.tsx` — New Layout
 
-- **New migration SQL** (via migration tool)
-- **Edit**: `src/pages/admin/course-management/QuizBuilder.tsx` — optional course_id
-- **Edit**: `src/pages/admin/course-management/QuizDashboard.tsx` — show independent quizzes
-- **Edit**: `src/pages/admin/course-management/AssignmentTab.tsx` — optional course_id
-- **Edit**: `src/pages/admin/course-management/LessonMakerTab.tsx` — attach quiz/assignment picker
-- **Rewrite**: `src/pages/admin/course-management/GradebookTab.tsx` — advanced weighted gradebook with manual marks
+Replace the current simple table with a card-based "Lesson Library" layout:
 
-### Implementation Sequence
+**Top bar**: Search, filter (All / Independent / By Course), status filter, "+ New Lesson" button
 
-1. Run database migration (nullable course_id + new tables)
-2. Update QuizBuilder + QuizDashboard (decouple from courses)
-3. Update AssignmentTab (decouple from courses)
-4. Update LessonMakerTab (material picker modals)
-5. Rewrite GradebookTab (weighted scoring + manual marks)
-6. Update types file after migration
+**Lesson cards** (grid layout): Each card shows title, type icon, status badge (Draft/Published/Locked), duration, course assignment (or "Unassigned"), linked materials count, and action buttons (Edit, Preview, Delete)
+
+**Lesson Editor** — full-width dialog/drawer with tabbed sections:
+- **Basic Info** tab: Title (required), Rich-text Description (using existing RichTextEditor), Duration, Lesson Type (Video/Text/PDF/Live Class)
+- **Content** tab: 
+  - Video URL field with platform selector (YouTube, Google Drive, Vimeo, Upload)
+  - Live Class URL with platform selector (Zoom, Google Meet, Custom)
+  - Anti-download: render videos in iframe with `sandbox` attributes, add `controlsList="nodownload"` for HTML5 video, overlay transparent div to block right-click
+- **Access Control** tab:
+  - Status: Draft / Published / Locked
+  - Free Preview toggle
+  - Scheduled Unlock date/time picker (drip content)
+- **Resources** tab:
+  - Multi-resource manager: Add multiple files (upload via MediaUploader) or external links
+  - Each resource: name, URL, type badge
+  - Stored as JSON array in `resources` column
+- **Materials** tab:
+  - Quick-add "+" buttons for Quiz, Assignment
+  - Search/select picker (reuse existing material picker pattern)
+  - Shows linked quizzes/assignments as removable chips
+
+### 3. Admin Preview Modal
+
+New "Preview" button on each lesson card opens a modal that renders the lesson exactly as students would see it:
+- Video player area (iframe embed)
+- Rich-text description rendered as HTML
+- Resources list with download links
+- Linked quizzes shown with "Start Quiz" button (disabled in preview)
+- Linked assignments shown with "Start Assignment" button (disabled in preview)
+- Live class link displayed if present
+
+### 4. Enhanced Student Lesson Player (`LessonPlayer.tsx`)
+
+Upgrade the existing player with:
+
+- **Video security**: Add `sandbox="allow-scripts allow-same-origin"` to iframes, overlay div to prevent right-click/download, CSS `pointer-events` overlay
+- **Below video content area** with tabbed sections:
+  - **Overview**: Rich HTML description (rendered via `dangerouslySetInnerHTML` with content from RichTextEditor)
+  - **Quizzes**: Cards for each linked quiz showing title, deadline (if any), "Start Quiz" button navigating to `/quiz/:quizId`
+  - **Assignments**: Cards for each linked assignment showing title, submission deadline, "Start Assignment" button navigating to `/assignment/:assignmentId`
+  - **Materials**: List of downloadable resources with file type icons
+  - **Live Class**: Join button linking to live class URL (opens in new tab)
+- **Drip content enforcement**: If `scheduled_unlock_at` is in the future, show a locked state with countdown instead of content
+- **Responsive design**: Mobile-friendly tabs, collapsible sidebar
+
+### 5. Files to Create/Edit
+
+| Action | File | Purpose |
+|--------|------|---------|
+| Migration | SQL | Add columns, update RLS |
+| Rewrite | `src/pages/admin/course-management/LessonMakerTab.tsx` | Full lesson library with card layout, tabbed editor |
+| Create | `src/components/admin/LessonPreviewModal.tsx` | Admin preview modal |
+| Rewrite | `src/pages/learn/LessonPlayer.tsx` | Enhanced student view with quizzes, assignments, materials tabs |
+| Update | `src/integrations/supabase/types.ts` | Auto-updated after migration |
+
+### 6. Implementation Sequence
+
+1. Run database migration (nullable section_id + new columns + RLS update)
+2. Rewrite LessonMakerTab with card-based library layout and tabbed editor
+3. Create LessonPreviewModal component
+4. Enhance LessonPlayer with material tabs, video security, drip content
+5. Test end-to-end flow
+
+### Technical Notes
+
+- Video anti-download: CSS overlay + iframe sandbox + `controlsList="nodownload"` — these are deterrents, not absolute DRM (true DRM requires paid services)
+- Resources stored as JSONB array avoids needing a separate table for simple file attachments
+- The material picker (quiz/assignment linking) reuses the existing `lesson_materials` junction table
+- Drip content is client-side enforced (check `scheduled_unlock_at > now()`) — for true security, add RLS check on lessons table
 
