@@ -17,7 +17,9 @@ const CourseSettingsTab = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [assignDialog, setAssignDialog] = useState<{ open: boolean; courseId: string }>({ open: false, courseId: '' });
+  const [certDialog, setCertDialog] = useState<{ open: boolean; courseId: string }>({ open: false, courseId: '' });
   const [instructorSearch, setInstructorSearch] = useState('');
+  const [certSearchTerm, setCertSearchTerm] = useState('');
   const qc = useQueryClient();
   const { user } = useAuth();
 
