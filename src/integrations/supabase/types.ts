@@ -294,6 +294,7 @@ export type Database = {
           api_secret: string
           cloud_name: string
           created_at: string | null
+          file_category: string
           id: string
           is_primary: boolean | null
           nickname: string
@@ -307,6 +308,7 @@ export type Database = {
           api_secret?: string
           cloud_name: string
           created_at?: string | null
+          file_category?: string
           id?: string
           is_primary?: boolean | null
           nickname: string
@@ -320,6 +322,7 @@ export type Database = {
           api_secret?: string
           cloud_name?: string
           created_at?: string | null
+          file_category?: string
           id?: string
           is_primary?: boolean | null
           nickname?: string

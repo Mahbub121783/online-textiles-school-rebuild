@@ -6,6 +6,8 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+// ── Helpers ──────────────────────────────────────────────────────────
+
 async function sha1(message: string): Promise<string> {
   const data = new TextEncoder().encode(message);
   const hash = await crypto.subtle.digest("SHA-1", data);
@@ -14,7 +16,6 @@ async function sha1(message: string): Promise<string> {
     .join("");
 }
 
-/** Build deterministic signature string from params (sorted alphabetically). */
 function buildStringToSign(
   params: Record<string, string>,
   apiSecret: string
@@ -25,6 +26,32 @@ function buildStringToSign(
     .join("&");
   return sorted + apiSecret;
 }
+
+// ── Category routing maps ────────────────────────────────────────────
+
+const EXT_TO_CATEGORY: Record<string, string> = {};
+["svg", "webp", "jpg", "jpeg", "png", "gif", "tiff"].forEach(
+  (e) => (EXT_TO_CATEGORY[e] = "images")
+);
+["pdf", "pptx", "ppt", "doc", "docx", "docs", "ai"].forEach(
+  (e) => (EXT_TO_CATEGORY[e] = "documents")
+);
+["mp4", "avi", "mov", "mkv", "webm", "flv", "wmv", "m4v", "3gp"].forEach(
+  (e) => (EXT_TO_CATEGORY[e] = "video")
+);
+
+const CATEGORY_ENDPOINT: Record<string, string> = {
+  images: "image/upload",
+  documents: "raw/upload",
+  video: "video/upload",
+};
+
+function detectCategory(fileName: string): string {
+  const ext = (fileName.split(".").pop() || "").toLowerCase();
+  return EXT_TO_CATEGORY[ext] || "images";
+}
+
+// ── Main handler ─────────────────────────────────────────────────────
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -38,7 +65,6 @@ Deno.serve(async (req) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
 
-    // Verify the calling user
     const userClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } },
     });
@@ -54,12 +80,11 @@ Deno.serve(async (req) => {
     }
 
     const adminClient = createClient(supabaseUrl, serviceKey);
-
     const body = await req.json();
     const { action, account_id, file_base64, file_name, file_type } = body;
 
+    // ── TEST ───────────────────────────────────────────────────────
     if (action === "test") {
-      // Test connection for a specific account
       if (!account_id) throw new Error("account_id required");
 
       const { data: account, error: fetchErr } = await adminClient
@@ -99,7 +124,6 @@ Deno.serve(async (req) => {
       const result = await res.json();
 
       if (!res.ok) {
-        // Mark account as error
         await adminClient
           .from("cloudinary_accounts")
           .update({ status: "error" })
@@ -116,7 +140,7 @@ Deno.serve(async (req) => {
         );
       }
 
-      // Try to delete the test asset
+      // Clean up test asset
       try {
         const deleteTimestamp = Math.round(Date.now() / 1000).toString();
         const deleteParams: Record<string, string> = {
@@ -139,7 +163,6 @@ Deno.serve(async (req) => {
         // non-critical
       }
 
-      // Mark active
       await adminClient
         .from("cloudinary_accounts")
         .update({ status: "active" })
@@ -154,42 +177,61 @@ Deno.serve(async (req) => {
       );
     }
 
+    // ── UPLOAD (with category routing) ──────────────────────────────
     if (action === "upload") {
-      // Upload a file through the server using account rotation
       if (!file_base64 || !file_name)
         throw new Error("file_base64 and file_name required");
 
-      // Get active accounts, primary first
-      const { data: accounts } = await adminClient
+      const category = detectCategory(file_name);
+      const endpoint = CATEGORY_ENDPOINT[category] || "image/upload";
+
+      // Get accounts matching the file category first, then fall back to any active
+      const { data: categoryAccounts } = await adminClient
+        .from("cloudinary_accounts")
+        .select("*")
+        .eq("status", "active")
+        .eq("file_category", category)
+        .order("is_primary", { ascending: false });
+
+      const { data: allAccounts } = await adminClient
         .from("cloudinary_accounts")
         .select("*")
         .eq("status", "active")
         .order("is_primary", { ascending: false });
 
+      // Prefer category-matched accounts, fall back to any active
+      const accountPool =
+        categoryAccounts && categoryAccounts.length > 0
+          ? categoryAccounts
+          : allAccounts ?? [];
+
+      // Decode file once
+      const binaryStr = atob(file_base64);
+      const bytes = new Uint8Array(binaryStr.length);
+      for (let i = 0; i < binaryStr.length; i++) {
+        bytes[i] = binaryStr.charCodeAt(i);
+      }
+
       let cloudinaryResult: any = null;
       let usedAccount: any = null;
 
-      for (const account of accounts ?? []) {
+      for (const account of accountPool) {
         try {
           const timestamp = Math.round(Date.now() / 1000).toString();
           const params: Record<string, string> = { timestamp };
           const sig = await sha1(buildStringToSign(params, account.api_secret));
 
+          const blob = new Blob([bytes], {
+            type: file_type || "application/octet-stream",
+          });
           const fd = new FormData();
-          // Decode base64 to binary
-          const binaryStr = atob(file_base64);
-          const bytes = new Uint8Array(binaryStr.length);
-          for (let i = 0; i < binaryStr.length; i++) {
-            bytes[i] = binaryStr.charCodeAt(i);
-          }
-          const blob = new Blob([bytes], { type: file_type || "image/png" });
           fd.append("file", blob, file_name);
           fd.append("api_key", account.api_key);
           fd.append("timestamp", timestamp);
           fd.append("signature", sig);
 
           const res = await fetch(
-            `https://api.cloudinary.com/v1_1/${account.cloud_name}/image/upload`,
+            `https://api.cloudinary.com/v1_1/${account.cloud_name}/${endpoint}`,
             { method: "POST", body: fd }
           );
 
@@ -198,55 +240,17 @@ Deno.serve(async (req) => {
             usedAccount = account;
             break;
           }
-          // If not ok, try next account
           await res.text(); // consume body
         } catch {
           continue;
         }
       }
 
-      // Build optimized URL
-      let url: string;
-      let publicId: string | null = null;
-      let source: "cloudinary" | "supabase" = "supabase";
-      let fallbackUrl: string | null = null;
-
-      // Always try Supabase fallback upload
-      try {
-        const ext = file_name.split(".").pop() || "bin";
-        const path = `uploads/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-        const binaryStr = atob(file_base64);
-        const bytes = new Uint8Array(binaryStr.length);
-        for (let i = 0; i < binaryStr.length; i++) {
-          bytes[i] = binaryStr.charCodeAt(i);
-        }
-        const { error: uploadErr } = await adminClient.storage
-          .from("media")
-          .upload(path, bytes, {
-            contentType: file_type || "application/octet-stream",
-          });
-        if (!uploadErr) {
-          const { data: urlData } = adminClient.storage
-            .from("media")
-            .getPublicUrl(path);
-          fallbackUrl = urlData.publicUrl;
-        }
-      } catch {
-        // non-critical
-      }
-
-      if (cloudinaryResult) {
-        url = (cloudinaryResult.secure_url as string).replace(
-          "/upload/",
-          "/upload/f_auto,q_auto/"
-        );
-        publicId = cloudinaryResult.public_id;
-        source = "cloudinary";
-      } else if (fallbackUrl) {
-        url = fallbackUrl;
-      } else {
+      if (!cloudinaryResult) {
         return new Response(
-          JSON.stringify({ error: "All upload methods failed" }),
+          JSON.stringify({
+            error: "All Cloudinary upload attempts failed",
+          }),
           {
             status: 500,
             headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -254,13 +258,20 @@ Deno.serve(async (req) => {
         );
       }
 
+      // Build optimized URL (only for images — raw/video URLs don't support transforms)
+      let url = cloudinaryResult.secure_url as string;
+      if (category === "images") {
+        url = url.replace("/upload/", "/upload/f_auto,q_auto/");
+      }
+      const publicId = cloudinaryResult.public_id;
+
       // Store media reference
       await adminClient.from("media_references").insert({
         url,
         public_id: publicId,
-        storage_source: source,
-        cloudinary_account_id: usedAccount?.id ?? null,
-        fallback_url: fallbackUrl,
+        storage_source: "cloudinary",
+        cloudinary_account_id: usedAccount.id,
+        fallback_url: null,
         owner_type: "general",
       });
 
@@ -268,9 +279,10 @@ Deno.serve(async (req) => {
         JSON.stringify({
           url,
           publicId,
-          source,
-          fallbackUrl,
-          accountId: usedAccount?.id ?? null,
+          source: "cloudinary",
+          fallbackUrl: null,
+          accountId: usedAccount.id,
+          category,
         }),
         {
           status: 200,
