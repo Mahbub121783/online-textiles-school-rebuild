@@ -231,9 +231,12 @@ const AssignmentTab = () => {
           <div className="space-y-3">
             <div>
               <Label className="text-xs">Course</Label>
-              <Select value={form.course_id} onValueChange={v => setForm(f => ({ ...f, course_id: v }))}>
+              <Select value={form.course_id || '_independent'} onValueChange={v => setForm(f => ({ ...f, course_id: v === '_independent' ? '' : v }))}>
                 <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                <SelectContent>{courses.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}</SelectContent>
+                <SelectContent>
+                  <SelectItem value="_independent">Independent (No Course)</SelectItem>
+                  {courses.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}
+                </SelectContent>
               </Select>
             </div>
             <div>
