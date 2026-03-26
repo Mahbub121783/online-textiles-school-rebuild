@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMemo } from 'react';
+import ProfileCompletenessWidget from '@/components/ProfileCompletenessWidget';
 
 const DashboardOverview = () => {
   const { user } = useAuth();
