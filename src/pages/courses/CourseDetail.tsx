@@ -366,57 +366,70 @@ const CourseDetail = () => {
             {/* Sticky Purchase Card */}
             <div className="lg:w-80 shrink-0">
               <div className="sticky top-20 bg-card border rounded-xl p-6 shadow-lg space-y-4">
-                {originalPrice > 0 ? (
-                  <div className="flex items-end gap-2">
-                    <span className="font-heading text-3xl font-bold text-foreground">৳{Number(finalPrice).toLocaleString()}</span>
-                    {discount > 0 && (
-                      <>
-                        <span className="text-lg text-muted-foreground line-through">৳{Number(originalPrice).toLocaleString()}</span>
-                        <Badge className="bg-accent text-accent-foreground">{discount}% off</Badge>
-                      </>
-                    )}
-                  </div>
-                ) : (
-                  <span className="font-heading text-3xl font-bold text-green-600">Free</span>
-                )}
-
                 {isEnrolled ? (
-                  <Button
-                    className="w-full h-12 bg-accent hover:bg-accent/90 text-accent-foreground font-semibold"
-                    onClick={() => {
-                      if (nextLesson) navigate(`/learn/${course.slug}/${nextLesson.id}`);
-                      else navigate(`/courses/${course.slug}`);
-                    }}
-                  >
-                    <Play className="h-4 w-4 mr-2" />
-                    {completedIds.size > 0 ? 'Continue Learning' : 'Start Learning'}
-                  </Button>
-                ) : hasPendingOrder ? (
-                  <div className="space-y-2">
-                    <Button className="w-full h-12" variant="secondary" disabled>
-                      <Clock className="h-4 w-4 mr-2" /> Order Pending Verification
+                  <>
+                    {/* Enrolled state — no price shown */}
+                    <div className="text-center space-y-1">
+                      <div className="inline-flex items-center gap-2 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 px-3 py-1.5 rounded-full text-sm font-semibold">
+                        <Award className="h-4 w-4" /> Enrolled
+                      </div>
+                    </div>
+
+                    <Button
+                      className="w-full h-12 bg-accent hover:bg-accent/90 text-accent-foreground font-semibold text-base"
+                      onClick={() => {
+                        if (nextLesson) navigate(`/learn/${course.slug}/${nextLesson.id}`);
+                        else navigate(`/courses/${course.slug}`);
+                      }}
+                    >
+                      <Play className="h-5 w-5 mr-2" />
+                      {completedIds.size > 0 ? 'Continue Learning' : 'Start Learning'}
                     </Button>
-                    <p className="text-xs text-center text-muted-foreground">Your purchase is being verified by admin.</p>
-                  </div>
+
+                    <div>
+                      <div className="flex justify-between mb-1.5 text-sm">
+                        <span className="text-muted-foreground">Progress</span>
+                        <span className="font-semibold text-foreground">{allLessons.length > 0 ? Math.round((completedIds.size / allLessons.length) * 100) : 0}%</span>
+                      </div>
+                      <div className="h-2.5 bg-muted rounded-full overflow-hidden">
+                        <div className="h-full bg-primary rounded-full transition-all duration-500" style={{ width: `${allLessons.length > 0 ? (completedIds.size / allLessons.length) * 100 : 0}%` }} />
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1.5">{completedIds.size} / {allLessons.length} lessons completed</p>
+                    </div>
+                  </>
                 ) : (
                   <>
-                    <Button className="w-full h-12 bg-accent hover:bg-accent/90 text-accent-foreground font-semibold" onClick={() => addItem({ id: course.id, type: 'course', title: course.title, price: originalPrice, discount_price: course.discount_price ?? undefined })}>
-                      <ShoppingCart className="h-4 w-4 mr-2" />{originalPrice > 0 ? 'Add to Cart' : 'Enroll Free'}
-                    </Button>
-                    {originalPrice > 0 && <Button variant="outline" className="w-full h-12">Buy Now</Button>}
-                  </>
-                )}
+                    {/* Not enrolled — show price */}
+                    {originalPrice > 0 ? (
+                      <div className="flex items-end gap-2">
+                        <span className="font-heading text-3xl font-bold text-foreground">৳{Number(finalPrice).toLocaleString()}</span>
+                        {discount > 0 && (
+                          <>
+                            <span className="text-lg text-muted-foreground line-through">৳{Number(originalPrice).toLocaleString()}</span>
+                            <Badge className="bg-accent text-accent-foreground">{discount}% off</Badge>
+                          </>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="font-heading text-3xl font-bold text-green-600">Free</span>
+                    )}
 
-                {isEnrolled && (
-                  <div className="text-xs text-muted-foreground">
-                    <div className="flex justify-between mb-1">
-                      <span>Progress</span>
-                      <span className="font-medium">{allLessons.length > 0 ? Math.round((completedIds.size / allLessons.length) * 100) : 0}%</span>
-                    </div>
-                    <div className="h-2 bg-muted rounded-full overflow-hidden">
-                      <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${allLessons.length > 0 ? (completedIds.size / allLessons.length) * 100 : 0}%` }} />
-                    </div>
-                  </div>
+                    {hasPendingOrder ? (
+                      <div className="space-y-2">
+                        <Button className="w-full h-12" variant="secondary" disabled>
+                          <Clock className="h-4 w-4 mr-2" /> Order Pending Verification
+                        </Button>
+                        <p className="text-xs text-center text-muted-foreground">Your purchase is being verified by admin.</p>
+                      </div>
+                    ) : (
+                      <>
+                        <Button className="w-full h-12 bg-accent hover:bg-accent/90 text-accent-foreground font-semibold" onClick={() => addItem({ id: course.id, type: 'course', title: course.title, price: originalPrice, discount_price: course.discount_price ?? undefined })}>
+                          <ShoppingCart className="h-4 w-4 mr-2" />{originalPrice > 0 ? 'Add to Cart' : 'Enroll Free'}
+                        </Button>
+                        {originalPrice > 0 && <Button variant="outline" className="w-full h-12">Buy Now</Button>}
+                      </>
+                    )}
+                  </>
                 )}
 
                 <div className="text-xs text-muted-foreground space-y-2 pt-2 border-t">
@@ -429,7 +442,7 @@ const CourseDetail = () => {
                   <p className="flex items-center gap-2"><RotateCcw className="h-3 w-3" /> Full lifetime access</p>
                 </div>
 
-                {course.discount_ends_at && new Date(course.discount_ends_at) > new Date() && (
+                {!isEnrolled && course.discount_ends_at && new Date(course.discount_ends_at) > new Date() && (
                   <div className="text-xs text-center text-destructive font-medium">
                     ⏰ Offer ends {format(new Date(course.discount_ends_at), 'MMM dd, yyyy')}
                   </div>

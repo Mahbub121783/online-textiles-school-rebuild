@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useCartStore } from '@/stores/cartStore';
 import { Button } from '@/components/ui/button';
-import { ShoppingCart, BookOpen, ArrowLeft, Clock } from 'lucide-react';
+import { ShoppingCart, BookOpen, ArrowLeft, Clock, CheckCircle } from 'lucide-react';
 import SEOHead from '@/components/SEOHead';
 import UtilityBar from '@/components/layout/UtilityBar';
 import Header from '@/components/layout/Header';
@@ -152,13 +152,6 @@ const EbookDetail = () => {
               )}
               {ebook.page_count && <p className="text-sm text-muted-foreground">{ebook.page_count} pages</p>}
 
-              <div className="flex items-baseline gap-3">
-                <span className="font-heading text-3xl font-bold text-primary">৳{price}</span>
-                {ebook.discount_price && (
-                  <span className="text-lg text-muted-foreground line-through">৳{ebook.price}</span>
-                )}
-              </div>
-
               {ebook.tags && ebook.tags.length > 0 && (
                 <div className="flex flex-wrap gap-1">
                   {ebook.tags.map((t: string) => (
@@ -168,13 +161,18 @@ const EbookDetail = () => {
               )}
 
               {isPurchased ? (
-                <Button
-                  size="lg"
-                  className="bg-accent hover:bg-accent-hover text-accent-foreground gap-2"
-                  onClick={handleReadNow}
-                >
-                  <BookOpen className="h-5 w-5" /> Read Now
-                </Button>
+                <>
+                  <div className="inline-flex items-center gap-2 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 px-3 py-1.5 rounded-full text-sm font-semibold">
+                    <CheckCircle className="h-4 w-4" /> Purchased
+                  </div>
+                  <Button
+                    size="lg"
+                    className="bg-accent hover:bg-accent/90 text-accent-foreground gap-2 font-semibold"
+                    onClick={handleReadNow}
+                  >
+                    <BookOpen className="h-5 w-5" /> Read Now
+                  </Button>
+                </>
               ) : hasPendingOrder ? (
                 <div className="space-y-2">
                   <Button size="lg" variant="secondary" disabled className="gap-2">
@@ -183,17 +181,25 @@ const EbookDetail = () => {
                   <p className="text-xs text-muted-foreground">Your purchase is being verified by admin.</p>
                 </div>
               ) : (
-                <div className="flex gap-3">
-                  <Button
-                    size="lg"
-                    className="bg-accent hover:bg-accent-hover text-accent-foreground gap-2"
-                    onClick={handleAddToCart}
-                    disabled={inCart}
-                  >
-                    <ShoppingCart className="h-5 w-5" />
-                    {inCart ? 'In Cart' : 'Add to Cart'}
-                  </Button>
-                </div>
+                <>
+                  <div className="flex items-baseline gap-3">
+                    <span className="font-heading text-3xl font-bold text-primary">৳{price}</span>
+                    {ebook.discount_price && (
+                      <span className="text-lg text-muted-foreground line-through">৳{ebook.price}</span>
+                    )}
+                  </div>
+                  <div className="flex gap-3">
+                    <Button
+                      size="lg"
+                      className="bg-accent hover:bg-accent/90 text-accent-foreground gap-2"
+                      onClick={handleAddToCart}
+                      disabled={inCart}
+                    >
+                      <ShoppingCart className="h-5 w-5" />
+                      {inCart ? 'In Cart' : 'Add to Cart'}
+                    </Button>
+                  </div>
+                </>
               )}
 
               {ebook.description && (
