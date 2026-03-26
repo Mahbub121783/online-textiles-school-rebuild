@@ -1,69 +1,77 @@
 
 
-## Plan: Admin Order Management + Student Order Tracking + Auto-Fulfillment
+## Root Cause Analysis
 
-### Problems Identified
+**The `order_items` table has 0 rows across the entire database.** This is the single root cause of all visible symptoms:
 
-1. **No Admin Orders page**: There is no dedicated "Orders" menu/page in the admin panel where admins can see all orders, approve/reject manual payments, and view order details (items, user info, transaction ID).
-2. **No Student Orders page**: Students have no "My Orders" page showing pending/completed orders. They only see invoices.
-3. **No order approval flow**: When a manual payment order is placed (pending status), there is no admin mechanism to approve it, which should trigger enrollment creation, invoice update, and instructor revenue credit.
-4. **No notifications**: No notifications are sent when orders are placed or approved/rejected.
-5. **Orders data not flowing to Payment Dashboard**: The dashboard shows orders but has no approve/reject actions.
+1. "My Courses" / "My eBooks" show empty -- they depend on `enrollments` (which were never created because admin approval reads empty `order_items`)
+2. "My Orders" shows orders but no item names -- the `order_items` join returns `[]`
+3. Dashboard stats show 0 courses -- `useEnrollments()` returns nothing
+4. Invoice PDFs show "No items" -- they join on `order_items`
+5. Re-purchase prevention doesn't work -- it queries `order_items` which is empty
 
-### Changes
+**Why order_items is empty:** In `Checkout.tsx` line 211, the insert result error is **silently discarded**:
+```typescript
+await supabase.from('order_items').insert(orderItems);
+// ^ error not checked!
+```
 
-#### 1. Create `src/pages/admin/AdminOrders.tsx` (New File)
-Full order management page with:
-- Summary cards: Total Orders, Pending, Completed, Rejected
-- Filterable/searchable order table with: Order ID (short), Customer name, Items (course/ebook names), Payment method, Transaction ID, Sender number, Amount, Status, Date
-- Click on order row opens a detail dialog showing: full user details (name, email, phone, district from invoice), all order items with names, payment proof (method, TxID, sender number)
-- **Approve** button: updates order status to `completed`, updates invoice to `paid`, creates enrollments for courses, credits instructor revenue, sends approval notification to user
-- **Reject** button (with reason): updates order to `rejected`, updates invoice to `failed`, sends rejection notification to user
+The RLS policy for `order_items` INSERT uses a subquery: `EXISTS (SELECT 1 FROM orders o WHERE o.id = order_items.order_id AND o.user_id = auth.uid())`. This should work since the order was just inserted. However, the error is never checked, so if it fails for any reason (type mismatch, constraint, etc.), the checkout still "succeeds" from the user's perspective.
 
-#### 2. Add Orders to Admin Sidebar (`AdminSidebar.tsx`)
-- Add "Orders" menu item under Payment collapsible submenu with `ShoppingCart` icon, URL `/admin/orders`
+**Secondary issue:** Admin notification insert also silently fails because students can only insert notifications where `user_id = auth.uid()`, but the code tries to insert for admin user IDs.
 
-#### 3. Add Route in `App.tsx`
-- Add `<Route path="orders" element={<AdminOrders />} />` inside admin routes
+---
 
-#### 4. Create `src/pages/dashboard/OrdersPage.tsx` (New File)
-Student-facing "My Orders" page showing:
-- All orders with status badges (pending/completed/rejected)
-- Order items (course/ebook names)
-- Payment method, transaction ID
-- Pending notice: "Your order is being verified by admin"
-- Completed: link to access course/ebook
+## Plan
 
-#### 5. Add Orders to Student Sidebar (`DashboardSidebar.tsx`)
-- Add "My Orders" nav item with `ShoppingCart` icon at `/dashboard/orders`
+### 1. Fix Checkout.tsx -- Capture all insert errors (Critical)
+- Add error checking for `order_items` insert (destructure and throw on error)
+- Add error checking for `invoices` insert
+- Add error checking for `coupon_usages` insert
+- Fix admin notification: use a security-definer function or insert self-notification only (admins will see orders via the admin panel)
+- Wrap the entire checkout in a try/catch that rolls back (deletes the order) on failure
 
-#### 6. Add Student Orders Route in `App.tsx`
-- Add `<Route path="orders" element={<OrdersPage />} />` inside dashboard routes
+### 2. DB Migration -- Create edge function for order creation (Robust approach)
+Create a security-definer edge function `create-order` that handles the entire order creation atomically:
+- Inserts order, order_items, invoice in a single transaction
+- This avoids RLS timing issues entirely
+- Returns the order ID on success
 
-#### 7. Update Checkout (`Checkout.tsx`)
-- After placing a manual payment order, insert a notification to the user: "Order placed, pending verification"
-- Insert admin notification: "New order received from [user], requires verification"
+**Alternative simpler approach:** Since RLS policies look correct, just add proper error handling and debug the actual error. The simpler fix is to:
+- Add `{ error }` destructuring to every insert
+- Log and throw on errors
+- This will reveal the actual RLS/constraint error
 
-#### 8. Fix order approval logic (in AdminOrders)
-- On approve: create enrollments for course items, update order + invoice status, credit instructor revenue share, send notification
-- On reject: update order + invoice, send rejection notification with reason
+### 3. Fix admin notifications from student context
+- Create a DB migration adding a security-definer function `notify_admins` that inserts notifications for all admin users
+- Or: simply remove admin notification from checkout (admins see new orders in the admin panel via realtime)
 
-### Technical Details
+### 4. Auto-match broken historical orders
+- Write a one-time data repair script that:
+  - Looks at each order's `total` amount and `created_at` timestamp
+  - Matches against course/ebook prices to infer what was purchased
+  - Inserts the missing `order_items` rows
+  - For completed orders, creates missing `enrollments`
 
-- **Order items join**: The admin orders page will join `orders` -> `order_items` -> `courses`/`ebooks` to show item names
-- **Invoice data for user details**: Join `invoices` table to get billing name, email, phone, district
-- **Notifications**: Use direct insert into `notifications` table for both admin and user notifications
-- **No DB migration needed**: All tables exist (`orders`, `order_items`, `invoices`, `enrollments`, `notifications`, `courses`, `ebooks`)
-- **Sender number**: Currently not stored on orders. Will store it in `payment_reference` field as `senderNumber|transactionId` format, or add it to order metadata. Better approach: store sender number in the invoice's existing `billing_phone` field (already captured in checkout form).
+### 5. Fix AdminOrders approval to also handle super_admin role for order_items SELECT
+- The `order_items` SELECT policy only allows `has_role(auth.uid(), 'admin')` -- add `super_admin` too
 
-### Files to Create/Edit
+### Files to modify
 
 | Action | File | Purpose |
 |--------|------|---------|
-| Create | `src/pages/admin/AdminOrders.tsx` | Full admin order management with approve/reject |
-| Create | `src/pages/dashboard/OrdersPage.tsx` | Student order tracking page |
-| Edit | `src/components/layout/AdminSidebar.tsx` | Add Orders to Payment submenu |
-| Edit | `src/components/layout/DashboardSidebar.tsx` | Add My Orders nav item |
-| Edit | `src/App.tsx` | Add routes for both pages |
-| Edit | `src/pages/cart/Checkout.tsx` | Add notifications on order creation |
+| Edit | `src/pages/cart/Checkout.tsx` | Add error handling for all inserts; fix notification logic |
+| Migration | SQL | Add `notify_admins()` security-definer function; fix `order_items` SELECT policy to include `super_admin` |
+| Script | One-time data repair | Auto-match and insert missing `order_items` + `enrollments` for existing completed orders |
+| Edit | `src/pages/admin/AdminOrders.tsx` | Ensure approval flow creates enrollments for ebook items too (currently only courses) |
+
+### Technical details
+
+The checkout insert chain will become:
+```typescript
+const { error: itemsError } = await supabase.from('order_items').insert(orderItems);
+if (itemsError) throw new Error(`Failed to save order items: ${itemsError.message}`);
+```
+
+For data repair, the script will match order totals to course/ebook prices and insert the inferred items. Since there are only 4 orders and known prices, the matching is deterministic.
 
