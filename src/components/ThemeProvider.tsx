@@ -20,7 +20,7 @@ const getSystemTheme = (): 'light' | 'dark' =>
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   const [theme, setThemeState] = useState<Theme>(() => {
     const stored = localStorage.getItem('ots-theme') as Theme | null;
-    return stored || 'system';
+    return stored || 'light';
   });
 
   const resolvedTheme = theme === 'system' ? getSystemTheme() : theme;
