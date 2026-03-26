@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Wallet, ArrowUpRight, ArrowDownRight, Send } from 'lucide-react';
+import { Wallet, ArrowUpRight, ArrowDownRight, Send, Plus } from 'lucide-react';
 import { useWallet, useWalletTransactions } from '@/hooks/useEnrollments';
 import { useAuth } from '@/hooks/useAuth';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,7 +14,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
-import { useQueryClient } from '@tanstack/react-query';
 
 const WITHDRAWAL_METHODS = [
   { value: 'bkash', label: 'bKash' },
@@ -27,6 +27,29 @@ const InstructorWallet = () => {
   const { data: wallet, isLoading: loadingW } = useWallet();
   const { data: transactions = [], isLoading: loadingT } = useWalletTransactions();
   const queryClient = useQueryClient();
+
+  const { data: gateways = [] } = useQuery({
+    queryKey: ['payment-gateways-active'],
+    queryFn: async () => {
+      const { data } = await supabase.from('payment_gateways' as any).select('*').eq('is_active', true);
+      return (data || []) as any[];
+    },
+  });
+
+  const { data: topupRequests = [] } = useQuery({
+    queryKey: ['topup-requests', user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data } = await supabase.from('wallet_topup_requests' as any).select('*').eq('user_id', user!.id).order('created_at', { ascending: false });
+      return (data || []) as any[];
+    },
+  });
+
+  const [addOpen, setAddOpen] = useState(false);
+  const [topupAmount, setTopupAmount] = useState('');
+  const [topupMethod, setTopupMethod] = useState('');
+  const [topupTxId, setTopupTxId] = useState('');
+  const [topupSubmitting, setTopupSubmitting] = useState(false);
 
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState('');
@@ -42,47 +65,58 @@ const InstructorWallet = () => {
   const earnings = transactions.filter((tx: any) => tx.type === 'credit');
   const totalEarnings = earnings.reduce((sum: number, tx: any) => sum + Number(tx.amount), 0);
   const pendingWithdrawals = transactions.filter((tx: any) => tx.type === 'withdrawal_request');
+  const pendingTopups = topupRequests.filter((r: any) => r.status === 'pending');
+
+  const getSendMoneyGateways = () =>
+    gateways.filter((g: any) => ['bkash', 'nagad', 'rocket'].includes(g.gateway_name) && g.credentials?.payment_mode === 'send_money');
+
+  const selectedGw = gateways.find((g: any) => g.gateway_name === topupMethod);
+
+  const handleTopup = async () => {
+    const amount = parseFloat(topupAmount);
+    if (!amount || amount <= 0) { toast.error('Enter a valid amount'); return; }
+    if (!topupMethod) { toast.error('Select a payment method'); return; }
+    if (!topupTxId.trim()) { toast.error('Enter the Transaction ID'); return; }
+
+    setTopupSubmitting(true);
+    try {
+      const { error } = await supabase.from('wallet_topup_requests' as any).insert({
+        user_id: user!.id,
+        amount,
+        payment_method: topupMethod,
+        transaction_id: topupTxId.trim(),
+        account_number: selectedGw?.credentials?.phone_number || '',
+      });
+      if (error) throw error;
+      toast.success('Top-up request submitted! Please wait 10-15 minutes for admin verification.');
+      setAddOpen(false);
+      setTopupAmount(''); setTopupMethod(''); setTopupTxId('');
+      queryClient.invalidateQueries({ queryKey: ['topup-requests'] });
+    } catch (err: any) { toast.error(err.message || 'Failed to submit'); }
+    setTopupSubmitting(false);
+  };
 
   const handleWithdraw = async () => {
     const amount = parseFloat(withdrawAmount);
-    if (!amount || amount <= 0) {
-      toast.error('Enter a valid amount');
-      return;
-    }
-    if (amount > balance) {
-      toast.error('Amount exceeds wallet balance');
-      return;
-    }
-    if (!withdrawMethod) {
-      toast.error('Select a withdrawal method');
-      return;
-    }
+    if (!amount || amount <= 0) { toast.error('Enter a valid amount'); return; }
+    if (amount > balance) { toast.error('Amount exceeds wallet balance'); return; }
+    if (!withdrawMethod) { toast.error('Select a withdrawal method'); return; }
 
     setWithdrawing(true);
     try {
-      // Get wallet id
       const walletId = wallet?.id;
       if (!walletId) throw new Error('Wallet not found');
-
-      // Insert withdrawal request transaction
       const { error } = await supabase.from('wallet_transactions').insert({
-        wallet_id: walletId,
-        amount,
-        type: 'withdrawal_request',
+        wallet_id: walletId, amount, type: 'withdrawal_request',
         description: `Withdrawal via ${withdrawMethod}${withdrawAccount ? ` (${withdrawAccount})` : ''} — Pending admin approval`,
         reference_id: `wr-${Date.now()}`,
       });
       if (error) throw error;
-
-      toast.success('Withdrawal request submitted! Admin will process it soon.');
+      toast.success('Withdrawal request submitted!');
       setWithdrawOpen(false);
-      setWithdrawAmount('');
-      setWithdrawMethod('');
-      setWithdrawAccount('');
+      setWithdrawAmount(''); setWithdrawMethod(''); setWithdrawAccount('');
       queryClient.invalidateQueries({ queryKey: ['wallet-transactions'] });
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to submit withdrawal request');
-    }
+    } catch (err: any) { toast.error(err.message || 'Failed'); }
     setWithdrawing(false);
   };
 
@@ -108,38 +142,77 @@ const InstructorWallet = () => {
         </Card>
       </div>
 
-      <div className="flex gap-3">
-        <Dialog open={withdrawOpen} onOpenChange={setWithdrawOpen}>
+      <div className="flex gap-3 flex-wrap">
+        {/* Add Funds */}
+        <Dialog open={addOpen} onOpenChange={setAddOpen}>
           <DialogTrigger asChild>
-            <Button variant="outline" disabled={balance <= 0}>
-              <Send className="h-4 w-4 mr-1" /> Request Withdrawal
-            </Button>
+            <Button variant="outline" className="gap-1"><Plus className="h-4 w-4" /> Add Funds</Button>
           </DialogTrigger>
           <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Request Withdrawal</DialogTitle>
-            </DialogHeader>
+            <DialogHeader><DialogTitle>Add Funds to Wallet</DialogTitle></DialogHeader>
+            <div className="space-y-4 py-2">
+              <div className="space-y-2">
+                <Label>Amount (৳)</Label>
+                <Input type="number" min={1} placeholder="Enter amount" value={topupAmount} onChange={(e) => setTopupAmount(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label>Payment Method</Label>
+                <Select value={topupMethod} onValueChange={setTopupMethod}>
+                  <SelectTrigger><SelectValue placeholder="Select method" /></SelectTrigger>
+                  <SelectContent>
+                    {getSendMoneyGateways().map((gw: any) => (
+                      <SelectItem key={gw.gateway_name} value={gw.gateway_name}>{gw.display_name}</SelectItem>
+                    ))}
+                    {getSendMoneyGateways().length === 0 && (
+                      <>
+                        <SelectItem value="bkash">bKash</SelectItem>
+                        <SelectItem value="nagad">Nagad</SelectItem>
+                        <SelectItem value="rocket">Rocket</SelectItem>
+                      </>
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+              {topupMethod && selectedGw?.credentials?.phone_number && (
+                <div className="bg-muted rounded-lg p-3 text-center">
+                  <p className="text-sm text-muted-foreground">Send money to:</p>
+                  <p className="text-xl font-bold text-primary">{selectedGw.credentials.phone_number}</p>
+                  <p className="text-xs text-muted-foreground">{selectedGw.display_name} ({selectedGw.credentials.account_type || 'Personal'})</p>
+                </div>
+              )}
+              <div className="space-y-2">
+                <Label>Transaction ID *</Label>
+                <Input placeholder="Enter Transaction ID" value={topupTxId} onChange={(e) => setTopupTxId(e.target.value)} />
+              </div>
+              <div className="bg-muted/50 rounded-lg p-3 text-xs text-muted-foreground">
+                ⏳ Please wait 10-15 minutes. Your balance will be loaded after admin verification.
+              </div>
+              <Button className="w-full" onClick={handleTopup} disabled={topupSubmitting}>
+                {topupSubmitting ? 'Submitting...' : 'Submit Top-Up Request'}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Withdraw */}
+        <Dialog open={withdrawOpen} onOpenChange={setWithdrawOpen}>
+          <DialogTrigger asChild>
+            <Button variant="outline" disabled={balance <= 0} className="gap-1"><Send className="h-4 w-4" /> Request Withdrawal</Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader><DialogTitle>Request Withdrawal</DialogTitle></DialogHeader>
             <div className="space-y-4 py-2">
               <p className="text-sm text-muted-foreground">Available balance: <strong>৳{balance.toLocaleString()}</strong></p>
               <div className="space-y-2">
                 <Label>Amount (৳)</Label>
-                <Input
-                  type="number"
-                  min={1}
-                  max={balance}
-                  placeholder={`Max ৳${balance.toLocaleString()}`}
-                  value={withdrawAmount}
-                  onChange={(e) => setWithdrawAmount(e.target.value)}
-                />
+                <Input type="number" min={1} max={balance} placeholder={`Max ৳${balance.toLocaleString()}`} value={withdrawAmount} onChange={(e) => setWithdrawAmount(e.target.value)} />
               </div>
               <div className="space-y-2">
                 <Label>Withdrawal Method</Label>
                 <Select value={withdrawMethod} onValueChange={setWithdrawMethod}>
                   <SelectTrigger><SelectValue placeholder="Select method" /></SelectTrigger>
                   <SelectContent>
-                    {WITHDRAWAL_METHODS.map(m => (
-                      <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
-                    ))}
+                    {WITHDRAWAL_METHODS.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
@@ -154,6 +227,26 @@ const InstructorWallet = () => {
           </DialogContent>
         </Dialog>
       </div>
+
+      {/* Pending Top-Ups */}
+      {pendingTopups.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle className="text-base">Pending Top-Up Requests</CardTitle></CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              {pendingTopups.map((r: any) => (
+                <div key={r.id} className="flex items-center justify-between p-3 bg-muted rounded-lg">
+                  <div>
+                    <p className="text-sm font-medium">৳{Number(r.amount).toLocaleString()} via {r.payment_method}</p>
+                    <p className="text-xs text-muted-foreground">TxID: {r.transaction_id} • {format(new Date(r.created_at), 'dd MMM yyyy')}</p>
+                  </div>
+                  <Badge variant="secondary">Pending</Badge>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Pending Withdrawals */}
       {pendingWithdrawals.length > 0 && (
@@ -175,6 +268,7 @@ const InstructorWallet = () => {
         </Card>
       )}
 
+      {/* Transaction History */}
       <Card>
         <CardHeader><CardTitle>Transaction History</CardTitle></CardHeader>
         <CardContent>
