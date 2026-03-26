@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useParams, useNavigate, Navigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useMarkLessonComplete, useLessonProgress, useIsEnrolled } from '@/hooks/useEnrollments';
@@ -9,12 +9,14 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Textarea } from '@/components/ui/textarea';
 import {
   ChevronDown, ChevronLeft, ChevronRight, CheckCircle2, Circle, Play,
-  FileText, Download, Menu, X, BookOpen, ClipboardList, Monitor, ExternalLink, Lock, Clock
+  FileText, Download, Menu, X, BookOpen, ClipboardList, Monitor, ExternalLink, Lock, Clock, MessageSquare, Send
 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
-import { format } from 'date-fns';
+import { format, formatDistanceToNow } from 'date-fns';
+import { createNotification } from '@/lib/notifications';
 
 const LessonPlayer = () => {
   const { courseSlug, lessonId } = useParams();
