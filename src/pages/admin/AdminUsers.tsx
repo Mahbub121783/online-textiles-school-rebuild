@@ -161,6 +161,21 @@ const AdminUsers = () => {
                       </div>
                     </TableCell>
                     <TableCell>
+                      {(() => {
+                        const fields = [
+                          !!u.avatar_url, !!u.full_name, !!u.phone, !!u.blood_group,
+                          !!u.university, !!u.batch, !!u.district, !!u.professional_role, !!u.date_of_birth,
+                        ];
+                        const pct = Math.round((fields.filter(Boolean).length / fields.length) * 100);
+                        return (
+                          <div className="w-16">
+                            <Progress value={pct} className="h-1.5" />
+                            <span className="text-[10px] text-muted-foreground">{pct}%</span>
+                          </div>
+                        );
+                      })()}
+                    </TableCell>
+                    <TableCell>
                       <Badge variant={u.is_active ? 'default' : 'destructive'} className="text-xs">
                         {u.is_active ? 'Active' : 'Inactive'}
                       </Badge>
