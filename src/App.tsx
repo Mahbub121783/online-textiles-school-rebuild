@@ -59,6 +59,7 @@ const AdminMenus = lazy(() => import("./pages/admin/AdminMenus"));
 const AdminAppearance = lazy(() => import("./pages/admin/AdminAppearance"));
 const AdminCertificates = lazy(() => import("./pages/admin/AdminCertificates"));
 const AdminSetup = lazy(() => import("./pages/admin/AdminSetup"));
+const AdminOrders = lazy(() => import("./pages/admin/AdminOrders"));
 const AdminPayment = lazy(() => import("./pages/admin/AdminPayment"));
 const AdminEbooks = lazy(() => import("./pages/admin/AdminEbooks"));
 const PageEditor = lazy(() => import("./pages/admin/PageEditor"));
