@@ -33,13 +33,22 @@ const CourseBuilder = () => {
     intro_video_url: '', meta_title: '', meta_description: '', og_image_url: '',
     max_students: '', is_public: true, content_drip_enabled: false,
     certificate_threshold_pct: '100', revenue_share_pct: '70',
-    review_status: 'draft',
+    review_status: 'draft', cert_template_id: '',
   });
+  const [certSearch, setCertSearch] = useState('');
 
   const { data: categories = [] } = useQuery({
     queryKey: ['categories'],
     queryFn: async () => {
       const { data } = await supabase.from('categories').select('*').order('sort_order');
+      return data ?? [];
+    },
+  });
+
+  const { data: certTemplates = [] } = useQuery({
+    queryKey: ['cert-templates-for-builder'],
+    queryFn: async () => {
+      const { data } = await supabase.from('certificate_templates').select('id, name, background_url, download_rule, min_score_pct').order('name');
       return data ?? [];
     },
   });
@@ -70,6 +79,7 @@ const CourseBuilder = () => {
         certificate_threshold_pct: String(course.certificate_threshold_pct ?? 100),
         revenue_share_pct: String(course.revenue_share_pct ?? 70),
         review_status: course.review_status || 'draft',
+        cert_template_id: (course as any).cert_template_id || '',
       });
     }
   }, [course]);
@@ -101,6 +111,7 @@ const CourseBuilder = () => {
       is_public: form.is_public, content_drip_enabled: form.content_drip_enabled,
       certificate_threshold_pct: Number(form.certificate_threshold_pct) || 100,
       revenue_share_pct: Number(form.revenue_share_pct) || 70,
+      cert_template_id: form.cert_template_id || null,
       instructor_id: course?.instructor_id || user!.id,
     };
     if (status) payload.review_status = status;
@@ -370,6 +381,35 @@ const CourseBuilder = () => {
 
               <div className="bg-card border rounded-xl p-6 space-y-4">
                 <h4 className="font-heading font-semibold">Certificate</h4>
+                <div className="space-y-2">
+                  <Label>Certificate Template</Label>
+                  <Input
+                    placeholder="Search templates..."
+                    value={certSearch}
+                    onChange={(e) => setCertSearch(e.target.value)}
+                    className="text-sm h-9"
+                  />
+                  <div className="max-h-48 overflow-y-auto space-y-1.5 border rounded-lg p-2">
+                    <label className="flex items-center gap-2 text-sm cursor-pointer hover:bg-muted/50 rounded px-2 py-1.5">
+                      <input type="radio" checked={!form.cert_template_id} onChange={() => update('cert_template_id', '')} className="accent-primary" />
+                      <span className="text-muted-foreground">No certificate</span>
+                    </label>
+                    {certTemplates
+                      .filter((t: any) => !certSearch || t.name.toLowerCase().includes(certSearch.toLowerCase()))
+                      .map((t: any) => (
+                        <label key={t.id} className={`flex items-center gap-3 text-sm cursor-pointer rounded px-2 py-1.5 transition-colors ${form.cert_template_id === t.id ? 'bg-primary/10 border border-primary/30' : 'hover:bg-muted/50'}`}>
+                          <input type="radio" checked={form.cert_template_id === t.id} onChange={() => update('cert_template_id', t.id)} className="accent-primary" />
+                          <div className="w-10 h-7 rounded bg-muted overflow-hidden shrink-0 border">
+                            {t.background_url ? <img src={t.background_url} alt="" className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-[8px] text-muted-foreground">📜</div>}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <span className="font-medium truncate block">{t.name}</span>
+                            <span className="text-[10px] text-muted-foreground">{t.download_rule === 'gradebook_pass' ? `Score ≥ ${t.min_score_pct}%` : t.download_rule === 'course_complete' ? 'Course Complete' : 'Anytime'}</span>
+                          </div>
+                        </label>
+                      ))}
+                  </div>
+                </div>
                 <div className="space-y-2">
                   <Label>Completion Threshold (%)</Label>
                   <Input type="number" value={form.certificate_threshold_pct} onChange={(e) => update('certificate_threshold_pct', e.target.value)} min={0} max={100} />

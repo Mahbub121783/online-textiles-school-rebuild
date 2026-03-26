@@ -10,14 +10,16 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { toast } from 'sonner';
-import { Search, UserPlus, UserMinus, ShieldCheck, ShieldOff, Lock, Unlock, MoreHorizontal } from 'lucide-react';
+import { Search, UserPlus, UserMinus, ShieldCheck, ShieldOff, Lock, Unlock, MoreHorizontal, Award } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 const CourseSettingsTab = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [assignDialog, setAssignDialog] = useState<{ open: boolean; courseId: string }>({ open: false, courseId: '' });
+  const [certDialog, setCertDialog] = useState<{ open: boolean; courseId: string }>({ open: false, courseId: '' });
   const [instructorSearch, setInstructorSearch] = useState('');
+  const [certSearchTerm, setCertSearchTerm] = useState('');
   const qc = useQueryClient();
   const { user } = useAuth();
 
@@ -48,6 +50,17 @@ const CourseSettingsTab = () => {
     },
   });
 
+  const { data: certTemplates = [] } = useQuery({
+    queryKey: ['cert-templates-settings', certSearchTerm],
+    enabled: certDialog.open,
+    queryFn: async () => {
+      let q = supabase.from('certificate_templates').select('id, name, background_url, download_rule, min_score_pct').order('name');
+      if (certSearchTerm) q = q.ilike('name', `%${certSearchTerm}%`);
+      const { data } = await q;
+      return data ?? [];
+    },
+  });
+
   const updateCourse = useMutation({
     mutationFn: async ({ courseId, updates }: { courseId: string; updates: any }) => {
       const { error } = await supabase.from('courses').update(updates).eq('id', courseId);
@@ -72,6 +85,14 @@ const CourseSettingsTab = () => {
       if (error) throw error;
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['course-settings-list'] }); toast.success('Instructor removed'); },
+  });
+
+  const assignCert = useMutation({
+    mutationFn: async ({ courseId, templateId }: { courseId: string; templateId: string | null }) => {
+      const { error } = await supabase.from('courses').update({ cert_template_id: templateId } as any).eq('id', courseId);
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['course-settings-list'] }); setCertDialog({ open: false, courseId: '' }); toast.success('Certificate template updated'); },
   });
 
   return (
@@ -143,6 +164,9 @@ const CourseSettingsTab = () => {
                         <DropdownMenuItem onClick={() => setAssignDialog({ open: true, courseId: c.id })}>
                           <UserPlus className="h-4 w-4 mr-2" /> Assign Instructor
                         </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setCertDialog({ open: true, courseId: c.id })}>
+                          <Award className="h-4 w-4 mr-2" /> Assign Certificate
+                        </DropdownMenuItem>
                         {c.instructor_id && (
                           <DropdownMenuItem onClick={() => deassignInstructor.mutate(c.id)}>
                             <UserMinus className="h-4 w-4 mr-2" /> Remove Instructor
@@ -196,6 +220,38 @@ const CourseSettingsTab = () => {
                   {inst.avatar_url ? <img src={inst.avatar_url} alt="" className="w-full h-full object-cover" /> : inst.full_name?.[0]?.toUpperCase() || '?'}
                 </div>
                 <span className="text-sm font-medium">{inst.full_name || 'Unknown'}</span>
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Assign Certificate Dialog */}
+      <Dialog open={certDialog.open} onOpenChange={o => setCertDialog({ ...certDialog, open: o })}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Assign Certificate Template</DialogTitle>
+            <DialogDescription>Select a certificate template for this course.</DialogDescription>
+          </DialogHeader>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input placeholder="Search templates..." value={certSearchTerm} onChange={e => setCertSearchTerm(e.target.value)} className="pl-9" />
+          </div>
+          <div className="max-h-60 overflow-y-auto space-y-1">
+            <button className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-muted/50 transition-colors text-left" onClick={() => assignCert.mutate({ courseId: certDialog.courseId, templateId: null })}>
+              <span className="text-sm text-muted-foreground">No certificate</span>
+            </button>
+            {certTemplates.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">No templates found.</p>
+            ) : certTemplates.map((t: any) => (
+              <button key={t.id} className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-muted/50 transition-colors text-left" onClick={() => assignCert.mutate({ courseId: certDialog.courseId, templateId: t.id })}>
+                <div className="w-12 h-8 rounded bg-muted overflow-hidden shrink-0 border">
+                  {t.background_url ? <img src={t.background_url} alt="" className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center"><Award className="h-4 w-4 text-muted-foreground" /></div>}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <span className="text-sm font-medium block truncate">{t.name}</span>
+                  <span className="text-[10px] text-muted-foreground">{t.download_rule === 'gradebook_pass' ? `Score ≥ ${t.min_score_pct}%` : t.download_rule === 'course_complete' ? 'Course Complete' : 'Anytime'}</span>
+                </div>
               </button>
             ))}
           </div>
