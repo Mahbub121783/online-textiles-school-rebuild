@@ -112,38 +112,57 @@ const CloudinarySettingsTab = () => {
     onError: () => toast.error('Failed to delete'),
   });
 
+  const generateSha1 = async (message: string): Promise<string> => {
+    const buffer = new TextEncoder().encode(message);
+    const hash = await crypto.subtle.digest('SHA-1', buffer);
+    return Array.from(new Uint8Array(hash))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  };
+
   const handleTest = async (account: CloudinaryAccount) => {
     setTestingId(account.id);
     try {
-      // Use Admin API with basic auth to verify credentials
-      const res = await fetch(
-        `https://api.cloudinary.com/v1_1/${account.cloud_name}/resources/image?max_results=1`,
-        {
-          method: 'GET',
-          headers: {
-            Authorization: 'Basic ' + btoa(`${account.api_key}:${account.api_secret}`),
-          },
-        }
-      );
-      if (!res.ok) throw new Error();
+      // Use the Upload API with a tiny 1x1 transparent PNG to verify credentials (CORS-friendly)
+      const timestamp = Math.round(Date.now() / 1000).toString();
+      const signature = await generateSha1(`timestamp=${timestamp}${account.api_secret}`);
 
-      // Update status to active if it was in error
+      // Tiny 1x1 transparent PNG as base64 data URI
+      const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVQIHWNgAAIABQABNjN9GQAAAAlwSFlzAAAWJQAAFiUBSVIk8AAAAA0lEQVQI12NgYPgPAAEDAQApkgMlAAAAAElFTkSuQmCC';
+
+      const formData = new FormData();
+      formData.append('file', tinyPng);
+      formData.append('api_key', account.api_key);
+      formData.append('timestamp', timestamp);
+      formData.append('signature', signature);
+      formData.append('folder', '_lovable_test');
+
+      const res = await fetch(
+        `https://api.cloudinary.com/v1_1/${account.cloud_name}/image/upload`,
+        { method: 'POST', body: formData }
+      );
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.error?.message || 'Upload test failed');
+      }
+
+      // Update status to active
       if (account.status !== 'active') {
         await supabase
           .from('cloudinary_accounts')
           .update({ status: 'active' } as any)
           .eq('id', account.id);
-        queryClient.invalidateQueries({ queryKey: ['cloudinary-accounts'] });
       }
-
+      queryClient.invalidateQueries({ queryKey: ['cloudinary-accounts'] });
       toast.success('Connection Verified — API limits healthy.');
-    } catch {
+    } catch (err: any) {
       await supabase
         .from('cloudinary_accounts')
         .update({ status: 'error' } as any)
         .eq('id', account.id);
       queryClient.invalidateQueries({ queryKey: ['cloudinary-accounts'] });
-      toast.error('Connection failed. Check credentials.');
+      toast.error(`Connection failed: ${err.message || 'Check credentials.'}`);
     } finally {
       setTestingId(null);
     }
