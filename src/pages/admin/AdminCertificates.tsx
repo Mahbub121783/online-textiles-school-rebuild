@@ -11,20 +11,28 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Award, Plus, Trash2, Eye, Upload, Save, GripVertical } from 'lucide-react';
+import { Award, Plus, Trash2, Eye, Upload, Save, GripVertical, Italic, AlignLeft, AlignCenter, AlignRight, Download, Type } from 'lucide-react';
 import { useCloudinaryUpload } from '@/hooks/useCloudinaryUpload';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import type { CertificateField, CertificateData } from '@/lib/certificateRenderer';
-import { renderCertificateToCanvas } from '@/lib/certificateRenderer';
+import { renderFieldsSync, preloadImage, getCachedImage, downloadCertificatePDF } from '@/lib/certificateRenderer';
+
+const FONT_FAMILIES = ['Arial, sans-serif', 'Times New Roman, serif', 'Georgia, serif', 'Courier New, monospace'];
+const FONT_LABELS: Record<string, string> = {
+  'Arial, sans-serif': 'Arial',
+  'Times New Roman, serif': 'Times New Roman',
+  'Georgia, serif': 'Georgia',
+  'Courier New, monospace': 'Courier New',
+};
 
 const DEFAULT_FIELDS: CertificateField[] = [
-  { key: 'custom_text', label: 'Custom Text', x: 50, y: 20, fontSize: 28, fontColor: '#1a1a1a', fontWeight: 'bold', visible: true, value: 'Certificate of Completion' },
-  { key: 'student_name', label: 'Student Name', x: 50, y: 42, fontSize: 32, fontColor: '#1a1a1a', fontWeight: 'bold', visible: true },
-  { key: 'course_title', label: 'Course Title', x: 50, y: 55, fontSize: 20, fontColor: '#333333', fontWeight: 'semibold', visible: true },
-  { key: 'completion_date', label: 'Completion Date', x: 50, y: 68, fontSize: 14, fontColor: '#555555', fontWeight: 'normal', visible: true },
-  { key: 'certificate_number', label: 'Certificate #', x: 50, y: 88, fontSize: 11, fontColor: '#888888', fontWeight: 'normal', visible: true },
-  { key: 'instructor_signature', label: 'Instructor Signature', x: 25, y: 82, fontSize: 14, fontColor: '#333333', fontWeight: 'normal', visible: true },
+  { key: 'custom_text', label: 'Custom Text', x: 50, y: 20, fontSize: 28, fontColor: '#1a1a1a', fontWeight: 'bold', fontStyle: 'normal', fontFamily: 'Georgia, serif', textAlign: 'center', visible: true, value: 'Certificate of Completion' },
+  { key: 'student_name', label: 'Student Name', x: 50, y: 42, fontSize: 32, fontColor: '#1a1a1a', fontWeight: 'bold', fontStyle: 'normal', fontFamily: 'Georgia, serif', textAlign: 'center', visible: true },
+  { key: 'course_title', label: 'Course Title', x: 50, y: 55, fontSize: 20, fontColor: '#333333', fontWeight: 'semibold', fontStyle: 'normal', fontFamily: 'Arial, sans-serif', textAlign: 'center', visible: true },
+  { key: 'completion_date', label: 'Completion Date', x: 50, y: 68, fontSize: 14, fontColor: '#555555', fontWeight: 'normal', fontStyle: 'normal', fontFamily: 'Arial, sans-serif', textAlign: 'center', visible: true },
+  { key: 'certificate_number', label: 'Certificate #', x: 50, y: 88, fontSize: 11, fontColor: '#888888', fontWeight: 'normal', fontStyle: 'normal', fontFamily: 'Courier New, monospace', textAlign: 'center', visible: true },
+  { key: 'instructor_signature', label: 'Instructor Signature', x: 25, y: 82, fontSize: 14, fontColor: '#333333', fontWeight: 'normal', fontStyle: 'italic', fontFamily: 'Georgia, serif', textAlign: 'center', visible: true },
 ];
 
 const SAMPLE_DATA: CertificateData = {
@@ -48,10 +56,11 @@ const AdminCertificates = () => {
   const [assignedCourses, setAssignedCourses] = useState<string[]>([]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const previewContainerRef = useRef<HTMLDivElement>(null);
+  const bgImageRef = useRef<HTMLImageElement | null>(null);
   const { upload, uploading } = useCloudinaryUpload();
 
-  // Drag state
   const [dragging, setDragging] = useState<number | null>(null);
+  const [customFieldCounter, setCustomFieldCounter] = useState(1);
 
   const { data: templates = [], isLoading: templatesLoading } = useQuery({
     queryKey: ['certificate-templates'],
@@ -81,6 +90,16 @@ const AdminCertificates = () => {
     },
   });
 
+  // Preload background image when URL changes
+  useEffect(() => {
+    if (backgroundUrl) {
+      preloadImage(backgroundUrl).then(img => { bgImageRef.current = img; renderCanvas(); });
+    } else {
+      bgImageRef.current = null;
+      renderCanvas();
+    }
+  }, [backgroundUrl]);
+
   const saveMutation = useMutation({
     mutationFn: async () => {
       const payload = {
@@ -90,7 +109,6 @@ const AdminCertificates = () => {
         download_rule: downloadRule,
         min_score_pct: minScorePct,
       };
-
       if (editingId) {
         const { error } = await supabase.from('certificate_templates').update(payload).eq('id', editingId);
         if (error) throw error;
@@ -99,13 +117,9 @@ const AdminCertificates = () => {
         if (error) throw error;
         setEditingId(data.id);
       }
-
-      // Update course assignments
-      // First remove old assignments
       if (editingId) {
         await supabase.from('courses').update({ cert_template_id: null } as any).eq('cert_template_id', editingId);
       }
-      // Assign new courses
       const templateId = editingId || (await supabase.from('certificate_templates').select('id').eq('name', templateName).single()).data?.id;
       if (templateId && assignedCourses.length > 0) {
         for (const cid of assignedCourses) {
@@ -137,7 +151,13 @@ const AdminCertificates = () => {
     setEditingId(tpl.id);
     setTemplateName(tpl.name);
     setBackgroundUrl(tpl.background_url);
-    setFields(tpl.fields_config || DEFAULT_FIELDS);
+    const loadedFields = (tpl.fields_config || DEFAULT_FIELDS).map((f: any) => ({
+      ...f,
+      fontStyle: f.fontStyle || 'normal',
+      fontFamily: f.fontFamily || 'Arial, sans-serif',
+      textAlign: f.textAlign || 'center',
+    }));
+    setFields(loadedFields);
     setDownloadRule(tpl.download_rule || 'course_complete');
     setMinScorePct(tpl.min_score_pct || 60);
     setAssignedCourses(courses.filter((c: any) => c.cert_template_id === tpl.id).map((c: any) => c.id));
@@ -153,6 +173,7 @@ const AdminCertificates = () => {
     setMinScorePct(60);
     setAssignedCourses([]);
     setSelectedField(null);
+    bgImageRef.current = null;
   };
 
   const handleBgUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -165,41 +186,78 @@ const AdminCertificates = () => {
     } catch {}
   };
 
-  const updateField = (idx: number, updates: Partial<CertificateField>) => {
+  const updateField = useCallback((idx: number, updates: Partial<CertificateField>) => {
     setFields(prev => prev.map((f, i) => i === idx ? { ...f, ...updates } : f));
+  }, []);
+
+  const addCustomField = () => {
+    const newField: CertificateField = {
+      key: 'custom_text',
+      label: `Custom Text ${customFieldCounter + 1}`,
+      x: 50,
+      y: 50,
+      fontSize: 16,
+      fontColor: '#333333',
+      fontWeight: 'normal',
+      fontStyle: 'normal',
+      fontFamily: 'Arial, sans-serif',
+      textAlign: 'center',
+      visible: true,
+      value: 'New Text',
+    };
+    setFields(prev => [...prev, newField]);
+    setCustomFieldCounter(prev => prev + 1);
+    setSelectedField(fields.length);
   };
 
-  // Render preview
-  const renderPreview = useCallback(async () => {
-    if (!canvasRef.current) return;
+  const removeField = (idx: number) => {
+    setFields(prev => prev.filter((_, i) => i !== idx));
+    setSelectedField(null);
+  };
+
+  // ── Synchronous canvas rendering (no async in drag loop) ──
+  const renderCanvas = useCallback(() => {
+    const canvas = canvasRef.current;
     const container = previewContainerRef.current;
-    const displayW = container?.clientWidth || 600;
-    const displayH = displayW / (1122 / 793);
+    if (!canvas || !container) return;
 
-    const offscreen = await renderCertificateToCanvas(backgroundUrl, fields, SAMPLE_DATA);
-    const ctx = canvasRef.current.getContext('2d')!;
-    canvasRef.current.width = displayW;
-    canvasRef.current.height = displayH;
-    ctx.drawImage(offscreen, 0, 0, displayW, displayH);
-  }, [backgroundUrl, fields]);
+    const displayW = container.clientWidth;
+    const displayH = Math.round(displayW / (1122 / 793));
+    canvas.width = displayW;
+    canvas.height = displayH;
+    const ctx = canvas.getContext('2d')!;
 
+    // White background
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, displayW, displayH);
+
+    // Draw cached background image synchronously
+    if (bgImageRef.current) {
+      ctx.drawImage(bgImageRef.current, 0, 0, displayW, displayH);
+    }
+
+    // Scale font sizes for display canvas (fields designed for 1122px base)
+    const scale = displayW / 1122;
+    const scaledFields = fields.map(f => ({ ...f, fontSize: Math.round(f.fontSize * scale) }));
+    renderFieldsSync(ctx, scaledFields, SAMPLE_DATA, displayW, displayH, selectedField, true);
+  }, [fields, selectedField]);
+
+  // Re-render on fields/selection change
   useEffect(() => {
     if (activeTab === 'builder') {
-      const t = setTimeout(renderPreview, 100);
-      return () => clearTimeout(t);
+      requestAnimationFrame(renderCanvas);
     }
-  }, [activeTab, renderPreview]);
+  }, [activeTab, renderCanvas, fields, selectedField]);
 
-  // Handle drag on canvas
+  // ── Drag handlers ──
   const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     const xPct = ((e.clientX - rect.left) / rect.width) * 100;
     const yPct = ((e.clientY - rect.top) / rect.height) * 100;
-    // Find closest visible field
     let closest = -1;
-    let minDist = 8; // threshold in %
+    let minDist = 8;
     fields.forEach((f, i) => {
       if (!f.visible) return;
       const dist = Math.sqrt((f.x - xPct) ** 2 + (f.y - yPct) ** 2);
@@ -211,20 +269,31 @@ const AdminCertificates = () => {
     }
   };
 
-  const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleCanvasMouseMove = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     if (dragging === null) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const xPct = Math.max(5, Math.min(95, ((e.clientX - rect.left) / rect.width) * 100));
-    const yPct = Math.max(5, Math.min(95, ((e.clientY - rect.top) / rect.height) * 100));
-    updateField(dragging, { x: Math.round(xPct), y: Math.round(yPct) });
-  };
+    const xPct = Math.max(2, Math.min(98, ((e.clientX - rect.left) / rect.width) * 100));
+    const yPct = Math.max(2, Math.min(98, ((e.clientY - rect.top) / rect.height) * 100));
+    // Direct state update for smooth dragging
+    setFields(prev => prev.map((f, i) => i === dragging ? { ...f, x: Math.round(xPct * 10) / 10, y: Math.round(yPct * 10) / 10 } : f));
+  }, [dragging]);
 
   const handleCanvasMouseUp = () => setDragging(null);
 
   const toggleCourseAssignment = (courseId: string) => {
     setAssignedCourses(prev => prev.includes(courseId) ? prev.filter(id => id !== courseId) : [...prev, courseId]);
+  };
+
+  const handleSamplePDF = async () => {
+    try {
+      toast.info('Generating sample PDF...');
+      await downloadCertificatePDF(backgroundUrl, fields, SAMPLE_DATA, 'sample-certificate.pdf');
+      toast.success('Sample PDF downloaded!');
+    } catch (e: any) {
+      toast.error('PDF generation failed: ' + e.message);
+    }
   };
 
   return (
@@ -282,9 +351,10 @@ const AdminCertificates = () => {
 
         {/* ── Builder Tab ── */}
         <TabsContent value="builder" className="space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6">
-            {/* Left Panel: Settings */}
-            <div className="space-y-5 overflow-y-auto max-h-[80vh]">
+          <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-6">
+            {/* Left Panel */}
+            <div className="space-y-4 overflow-y-auto max-h-[85vh] pr-1">
+              {/* Template Settings */}
               <div className="bg-card border rounded-xl p-5 space-y-4">
                 <h4 className="font-heading font-semibold text-sm">Template Settings</h4>
                 <div>
@@ -300,7 +370,12 @@ const AdminCertificates = () => {
                         <span><Upload className="h-3.5 w-3.5 mr-1" />{uploading ? 'Uploading...' : 'Upload'}</span>
                       </Button>
                     </label>
-                    {backgroundUrl && <span className="text-xs text-green-600 truncate max-w-[180px]">✓ Image set</span>}
+                    {backgroundUrl && (
+                      <>
+                        <span className="text-xs text-green-600">✓ Set</span>
+                        <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" onClick={() => setBackgroundUrl(null)}>Remove</Button>
+                      </>
+                    )}
                   </div>
                 </div>
                 <div>
@@ -325,9 +400,9 @@ const AdminCertificates = () => {
               {/* Course assignment */}
               <div className="bg-card border rounded-xl p-5 space-y-3">
                 <h4 className="font-heading font-semibold text-sm">Assign to Courses</h4>
-                <div className="max-h-48 overflow-y-auto space-y-2">
+                <div className="max-h-40 overflow-y-auto space-y-1.5">
                   {courses.map((c: any) => (
-                    <label key={c.id} className="flex items-center gap-2 text-sm cursor-pointer">
+                    <label key={c.id} className="flex items-center gap-2 text-sm cursor-pointer hover:bg-muted/50 rounded px-2 py-1">
                       <input type="checkbox" checked={assignedCourses.includes(c.id)} onChange={() => toggleCourseAssignment(c.id)} className="rounded" />
                       <span className="truncate">{c.title}</span>
                     </label>
@@ -335,26 +410,38 @@ const AdminCertificates = () => {
                 </div>
               </div>
 
-              {/* Field settings */}
+              {/* Fields */}
               <div className="bg-card border rounded-xl p-5 space-y-3">
-                <h4 className="font-heading font-semibold text-sm">Fields</h4>
+                <div className="flex items-center justify-between">
+                  <h4 className="font-heading font-semibold text-sm">Fields</h4>
+                  <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={addCustomField}>
+                    <Type className="h-3 w-3" /> Add Text
+                  </Button>
+                </div>
                 {fields.map((f, i) => (
-                  <div key={i} className={`p-3 rounded-lg border text-xs cursor-pointer transition-colors ${selectedField === i ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'}`} onClick={() => setSelectedField(i)}>
+                  <div
+                    key={i}
+                    className={`p-3 rounded-lg border text-xs cursor-pointer transition-all ${selectedField === i ? 'border-primary bg-primary/5 shadow-sm' : 'hover:bg-muted/50'}`}
+                    onClick={() => setSelectedField(i)}
+                  >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <GripVertical className="h-3 w-3 text-muted-foreground" />
                         <span className="font-medium">{f.label}</span>
                       </div>
-                      <Switch checked={f.visible} onCheckedChange={v => updateField(i, { visible: v })} />
+                      <div className="flex items-center gap-1.5">
+                        <Switch checked={f.visible} onCheckedChange={v => updateField(i, { visible: v })} />
+                      </div>
                     </div>
                     {selectedField === i && f.visible && (
-                      <div className="mt-3 space-y-2 border-t pt-3">
+                      <div className="mt-3 space-y-3 border-t pt-3">
                         {f.key === 'custom_text' && (
                           <div>
                             <Label className="text-[10px]">Text Content</Label>
                             <Input value={f.value || ''} onChange={e => updateField(i, { value: e.target.value })} className="h-8 text-xs" />
                           </div>
                         )}
+                        {/* Position */}
                         <div className="grid grid-cols-2 gap-2">
                           <div>
                             <Label className="text-[10px]">X: {f.x}%</Label>
@@ -365,55 +452,110 @@ const AdminCertificates = () => {
                             <Slider value={[f.y]} onValueChange={v => updateField(i, { y: v[0] })} min={0} max={100} />
                           </div>
                         </div>
+                        {/* Font family */}
+                        <div>
+                          <Label className="text-[10px]">Font Family</Label>
+                          <Select value={f.fontFamily || 'Arial, sans-serif'} onValueChange={(v) => updateField(i, { fontFamily: v })}>
+                            <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {FONT_FAMILIES.map(ff => (
+                                <SelectItem key={ff} value={ff}>{FONT_LABELS[ff]}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        {/* Font size & color */}
                         <div className="grid grid-cols-2 gap-2">
                           <div>
                             <Label className="text-[10px]">Font Size</Label>
-                            <Input type="number" value={f.fontSize} onChange={e => updateField(i, { fontSize: Number(e.target.value) })} className="h-8 text-xs" />
+                            <Input type="number" value={f.fontSize} onChange={e => updateField(i, { fontSize: Number(e.target.value) })} className="h-8 text-xs" min={8} max={72} />
                           </div>
                           <div>
                             <Label className="text-[10px]">Color</Label>
                             <input type="color" value={f.fontColor} onChange={e => updateField(i, { fontColor: e.target.value })} className="w-full h-8 rounded cursor-pointer" />
                           </div>
                         </div>
-                        <div>
-                          <Label className="text-[10px]">Weight</Label>
-                          <Select value={f.fontWeight} onValueChange={(v: any) => updateField(i, { fontWeight: v })}>
-                            <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="normal">Normal</SelectItem>
-                              <SelectItem value="semibold">Semi Bold</SelectItem>
-                              <SelectItem value="bold">Bold</SelectItem>
-                            </SelectContent>
-                          </Select>
+                        {/* Weight, Style, Align row */}
+                        <div className="grid grid-cols-3 gap-2">
+                          <div>
+                            <Label className="text-[10px]">Weight</Label>
+                            <Select value={f.fontWeight} onValueChange={(v: any) => updateField(i, { fontWeight: v })}>
+                              <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="normal">Normal</SelectItem>
+                                <SelectItem value="semibold">Semi Bold</SelectItem>
+                                <SelectItem value="bold">Bold</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <Label className="text-[10px]">Style</Label>
+                            <Button
+                              size="sm"
+                              variant={f.fontStyle === 'italic' ? 'default' : 'outline'}
+                              className="h-8 w-full text-xs"
+                              onClick={() => updateField(i, { fontStyle: f.fontStyle === 'italic' ? 'normal' : 'italic' })}
+                            >
+                              <Italic className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                          <div>
+                            <Label className="text-[10px]">Align</Label>
+                            <div className="flex h-8 border rounded-md overflow-hidden">
+                              {([['left', AlignLeft], ['center', AlignCenter], ['right', AlignRight]] as const).map(([align, Icon]) => (
+                                <button
+                                  key={align}
+                                  className={`flex-1 flex items-center justify-center transition-colors ${(f.textAlign || 'center') === align ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
+                                  onClick={() => updateField(i, { textAlign: align })}
+                                >
+                                  <Icon className="h-3 w-3" />
+                                </button>
+                              ))}
+                            </div>
+                          </div>
                         </div>
+                        {/* Delete custom field */}
+                        {f.key === 'custom_text' && fields.filter(ff => ff.key === 'custom_text').length > 1 && (
+                          <Button size="sm" variant="ghost" className="text-destructive text-xs h-7 gap-1" onClick={(e) => { e.stopPropagation(); removeField(i); }}>
+                            <Trash2 className="h-3 w-3" /> Remove Field
+                          </Button>
+                        )}
                       </div>
                     )}
                   </div>
                 ))}
               </div>
 
+              {/* Action buttons */}
               <div className="flex gap-2">
                 <Button onClick={() => saveMutation.mutate()} disabled={!templateName || saveMutation.isPending} className="flex-1 gap-2">
-                  <Save className="h-4 w-4" /> {saveMutation.isPending ? 'Saving...' : editingId ? 'Update Template' : 'Save Template'}
+                  <Save className="h-4 w-4" /> {saveMutation.isPending ? 'Saving...' : editingId ? 'Update' : 'Save'}
                 </Button>
-                <Button variant="outline" onClick={renderPreview}><Eye className="h-4 w-4" /></Button>
+                <Button variant="outline" className="gap-1" onClick={handleSamplePDF}>
+                  <Download className="h-4 w-4" /> PDF
+                </Button>
               </div>
             </div>
 
             {/* Right Panel: Visual Preview */}
-            <div ref={previewContainerRef} className="flex flex-col items-center">
-              <p className="text-xs text-muted-foreground mb-2">Drag fields on the canvas to reposition • Click a field in the left panel to edit</p>
-              <div className="w-full border rounded-xl overflow-hidden bg-muted/30 shadow-inner">
+            <div ref={previewContainerRef} className="flex flex-col">
+              <p className="text-xs text-muted-foreground mb-2">
+                🖱️ Drag fields on the canvas to reposition • Click field in panel to edit • Blue labels show field names
+              </p>
+              <div className="w-full border-2 border-dashed border-muted-foreground/20 rounded-xl overflow-hidden bg-muted/10 shadow-inner">
                 <canvas
                   ref={canvasRef}
-                  className="w-full cursor-move"
-                  style={{ aspectRatio: '1122/793' }}
+                  className="w-full"
+                  style={{ aspectRatio: '1122/793', cursor: dragging !== null ? 'grabbing' : 'grab' }}
                   onMouseDown={handleCanvasMouseDown}
                   onMouseMove={handleCanvasMouseMove}
                   onMouseUp={handleCanvasMouseUp}
                   onMouseLeave={handleCanvasMouseUp}
                 />
               </div>
+              <p className="text-[10px] text-muted-foreground mt-2 text-center">
+                Preview shows how the certificate will look. Download a sample PDF to verify the final output.
+              </p>
             </div>
           </div>
         </TabsContent>
