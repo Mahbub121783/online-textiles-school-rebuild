@@ -107,7 +107,7 @@ const AdminMedia = () => {
           <label>
             <input type="file" multiple accept="image/*,video/*,.pdf,.doc,.docx" className="hidden" onChange={handleUpload} />
             <Button asChild disabled={uploading}>
-              <span><Upload className="h-4 w-4 mr-2" />{uploading ? 'Uploading...' : 'Upload Files'}</span>
+              <span><UploadIcon className="h-4 w-4 mr-2" />{uploading ? 'Uploading...' : 'Upload Files'}</span>
             </Button>
           </label>
         </div>
