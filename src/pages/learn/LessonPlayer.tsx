@@ -399,6 +399,99 @@ const LessonPlayer = () => {
                       </CardContent>
                     </Card>
                   </TabsContent>
+
+                  {/* Q&A Tab */}
+                  <TabsContent value="qa" className="mt-3 space-y-4">
+                    {/* Post new question */}
+                    <div className="space-y-2">
+                      <Textarea
+                        placeholder="Ask a question about this lesson..."
+                        value={qaText}
+                        onChange={(e) => setQaText(e.target.value)}
+                        className="min-h-[60px]"
+                      />
+                      <Button
+                        size="sm"
+                        disabled={!qaText.trim() || postDiscussion.isPending}
+                        onClick={() => postDiscussion.mutate({ content: qaText.trim() })}
+                        className="bg-accent hover:bg-accent/90 text-accent-foreground"
+                      >
+                        <Send className="h-3 w-3 mr-1" /> Post Question
+                      </Button>
+                    </div>
+
+                    {discussions.length === 0 ? (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <MessageSquare className="h-12 w-12 mx-auto mb-3 text-muted" />
+                        <p className="text-sm">No questions yet. Be the first to ask!</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {discussions.map((disc: any) => (
+                          <div key={disc.id} className="border rounded-lg p-4 space-y-3">
+                            <div className="flex items-start gap-3">
+                              <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold shrink-0">
+                                {disc.user_profiles?.full_name?.[0]?.toUpperCase() || 'U'}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-sm font-medium">{disc.user_profiles?.full_name || 'Student'}</span>
+                                  <span className="text-[10px] text-muted-foreground">{formatDistanceToNow(new Date(disc.created_at), { addSuffix: true })}</span>
+                                  {disc.is_answered && <Badge variant="outline" className="text-[10px] text-green-600 border-green-600">Answered</Badge>}
+                                </div>
+                                <p className="text-sm text-muted-foreground mt-1">{disc.content}</p>
+                              </div>
+                            </div>
+
+                            {/* Replies */}
+                            {disc.replies?.length > 0 && (
+                              <div className="ml-10 space-y-2">
+                                {disc.replies.map((reply: any) => (
+                                  <div key={reply.id} className="flex items-start gap-2 bg-muted/30 rounded-md p-2">
+                                    <div className="w-5 h-5 rounded-full bg-accent/20 flex items-center justify-center text-[10px] font-bold shrink-0">
+                                      {reply.user_profiles?.full_name?.[0]?.toUpperCase() || 'R'}
+                                    </div>
+                                    <div>
+                                      <div className="flex items-center gap-1">
+                                        <span className="text-xs font-medium">{reply.user_profiles?.full_name || 'User'}</span>
+                                        <span className="text-[10px] text-muted-foreground">{formatDistanceToNow(new Date(reply.created_at), { addSuffix: true })}</span>
+                                      </div>
+                                      <p className="text-xs text-muted-foreground mt-0.5">{reply.content}</p>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            {/* Reply input */}
+                            {replyTo === disc.id ? (
+                              <div className="ml-10 flex gap-2">
+                                <Textarea
+                                  placeholder="Write a reply..."
+                                  value={replyText}
+                                  onChange={(e) => setReplyText(e.target.value)}
+                                  className="min-h-[40px] text-xs flex-1"
+                                />
+                                <div className="flex flex-col gap-1">
+                                  <Button size="sm" variant="outline" className="text-xs" onClick={() => { setReplyTo(null); setReplyText(''); }}>Cancel</Button>
+                                  <Button
+                                    size="sm"
+                                    className="text-xs bg-accent hover:bg-accent/90 text-accent-foreground"
+                                    disabled={!replyText.trim() || postDiscussion.isPending}
+                                    onClick={() => postDiscussion.mutate({ content: replyText.trim(), parentId: disc.id })}
+                                  >Reply</Button>
+                                </div>
+                              </div>
+                            ) : (
+                              <Button size="sm" variant="ghost" className="ml-10 text-xs text-muted-foreground" onClick={() => setReplyTo(disc.id)}>
+                                Reply
+                              </Button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </TabsContent>
                 </Tabs>
 
                 {/* Navigation */}
