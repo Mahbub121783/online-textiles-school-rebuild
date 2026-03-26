@@ -1063,38 +1063,50 @@ export type Database = {
       }
       quiz_attempts: {
         Row: {
+          admin_feedback: string | null
           answers: Json | null
           completed_at: string | null
           id: string
+          ip_address: string | null
+          manual_overrides: Json | null
           passed: boolean | null
           percentage: number | null
           quiz_id: string
           score: number | null
           started_at: string | null
+          time_spent_seconds: number | null
           total_points: number | null
           user_id: string
         }
         Insert: {
+          admin_feedback?: string | null
           answers?: Json | null
           completed_at?: string | null
           id?: string
+          ip_address?: string | null
+          manual_overrides?: Json | null
           passed?: boolean | null
           percentage?: number | null
           quiz_id: string
           score?: number | null
           started_at?: string | null
+          time_spent_seconds?: number | null
           total_points?: number | null
           user_id: string
         }
         Update: {
+          admin_feedback?: string | null
           answers?: Json | null
           completed_at?: string | null
           id?: string
+          ip_address?: string | null
+          manual_overrides?: Json | null
           passed?: boolean | null
           percentage?: number | null
           quiz_id?: string
           score?: number | null
           started_at?: string | null
+          time_spent_seconds?: number | null
           total_points?: number | null
           user_id?: string
         }
@@ -1120,34 +1132,49 @@ export type Database = {
           correct_answer: string
           explanation: string | null
           id: string
+          image_url: string | null
+          is_instruction: boolean | null
+          negative_marks: number | null
           options: Json | null
           points: number | null
           question_text: string
           question_type: string | null
           quiz_id: string
+          sequence_items: Json | null
           sort_order: number | null
+          timer_seconds: number | null
         }
         Insert: {
           correct_answer: string
           explanation?: string | null
           id?: string
+          image_url?: string | null
+          is_instruction?: boolean | null
+          negative_marks?: number | null
           options?: Json | null
           points?: number | null
           question_text: string
           question_type?: string | null
           quiz_id: string
+          sequence_items?: Json | null
           sort_order?: number | null
+          timer_seconds?: number | null
         }
         Update: {
           correct_answer?: string
           explanation?: string | null
           id?: string
+          image_url?: string | null
+          is_instruction?: boolean | null
+          negative_marks?: number | null
           options?: Json | null
           points?: number | null
           question_text?: string
           question_type?: string | null
           quiz_id?: string
+          sequence_items?: Json | null
           sort_order?: number | null
+          timer_seconds?: number | null
         }
         Relationships: [
           {
@@ -1161,45 +1188,69 @@ export type Database = {
       }
       quizzes: {
         Row: {
+          anti_cheat_enabled: boolean | null
+          auto_submit_on_blur: boolean | null
           course_id: string
           created_at: string | null
           description: string | null
           id: string
           is_published: boolean | null
           lesson_id: string | null
+          lock_ip: boolean | null
           max_attempts: number | null
           pass_percentage: number | null
+          quiz_number: string | null
+          randomize_options: boolean | null
+          randomize_questions: boolean | null
           section_id: string | null
           sort_order: number | null
+          status: string | null
           time_limit_minutes: number | null
+          timer_mode: string | null
           title: string
         }
         Insert: {
+          anti_cheat_enabled?: boolean | null
+          auto_submit_on_blur?: boolean | null
           course_id: string
           created_at?: string | null
           description?: string | null
           id?: string
           is_published?: boolean | null
           lesson_id?: string | null
+          lock_ip?: boolean | null
           max_attempts?: number | null
           pass_percentage?: number | null
+          quiz_number?: string | null
+          randomize_options?: boolean | null
+          randomize_questions?: boolean | null
           section_id?: string | null
           sort_order?: number | null
+          status?: string | null
           time_limit_minutes?: number | null
+          timer_mode?: string | null
           title: string
         }
         Update: {
+          anti_cheat_enabled?: boolean | null
+          auto_submit_on_blur?: boolean | null
           course_id?: string
           created_at?: string | null
           description?: string | null
           id?: string
           is_published?: boolean | null
           lesson_id?: string | null
+          lock_ip?: boolean | null
           max_attempts?: number | null
           pass_percentage?: number | null
+          quiz_number?: string | null
+          randomize_options?: boolean | null
+          randomize_questions?: boolean | null
           section_id?: string | null
           sort_order?: number | null
+          status?: string | null
           time_limit_minutes?: number | null
+          timer_mode?: string | null
           title?: string
         }
         Relationships: [
