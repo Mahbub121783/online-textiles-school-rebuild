@@ -48,6 +48,22 @@ const EbookDetail = () => {
     },
   });
 
+  const { data: hasPendingOrder } = useQuery({
+    queryKey: ['ebook-pending-order', ebook?.id, user?.id],
+    enabled: !!ebook?.id && !!user && !isPurchased,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('order_items')
+        .select('id, orders!inner(user_id, status)')
+        .eq('item_type', 'ebook')
+        .eq('item_id', ebook!.id)
+        .eq('orders.user_id', user!.id)
+        .eq('orders.status', 'pending')
+        .limit(1);
+      return (data?.length ?? 0) > 0;
+    },
+  });
+
   const handleReadNow = () => {
     if (!ebook) return;
     navigate(`/read/${ebook.id}`);
