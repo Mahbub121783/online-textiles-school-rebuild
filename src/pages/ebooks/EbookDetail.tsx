@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useCartStore } from '@/stores/cartStore';
 import { Button } from '@/components/ui/button';
-import { ShoppingCart, BookOpen, ArrowLeft } from 'lucide-react';
+import { ShoppingCart, BookOpen, ArrowLeft, Clock } from 'lucide-react';
 import SEOHead from '@/components/SEOHead';
 import UtilityBar from '@/components/layout/UtilityBar';
 import Header from '@/components/layout/Header';
@@ -45,6 +45,22 @@ const EbookDetail = () => {
         .eq('orders.status', 'completed')
         .maybeSingle();
       return !!data;
+    },
+  });
+
+  const { data: hasPendingOrder } = useQuery({
+    queryKey: ['ebook-pending-order', ebook?.id, user?.id],
+    enabled: !!ebook?.id && !!user && !isPurchased,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('order_items')
+        .select('id, orders!inner(user_id, status)')
+        .eq('item_type', 'ebook')
+        .eq('item_id', ebook!.id)
+        .eq('orders.user_id', user!.id)
+        .eq('orders.status', 'pending')
+        .limit(1);
+      return (data?.length ?? 0) > 0;
     },
   });
 
@@ -159,6 +175,13 @@ const EbookDetail = () => {
                 >
                   <BookOpen className="h-5 w-5" /> Read Now
                 </Button>
+              ) : hasPendingOrder ? (
+                <div className="space-y-2">
+                  <Button size="lg" variant="secondary" disabled className="gap-2">
+                    <Clock className="h-5 w-5" /> Order Pending Verification
+                  </Button>
+                  <p className="text-xs text-muted-foreground">Your purchase is being verified by admin.</p>
+                </div>
               ) : (
                 <div className="flex gap-3">
                   <Button

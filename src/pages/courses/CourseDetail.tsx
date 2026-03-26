@@ -87,6 +87,23 @@ const CourseDetail = () => {
   const { data: isEnrolled } = useIsEnrolled(course?.id);
   const { data: progressData = [] } = useLessonProgress(course?.id);
 
+  // Check if user has a pending order for this course (to prevent re-purchase)
+  const { data: hasPendingOrder } = useQuery({
+    queryKey: ['course-pending-order', course?.id, user?.id],
+    enabled: !!course?.id && !!user && !isEnrolled,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('order_items')
+        .select('id, orders!inner(user_id, status)')
+        .eq('item_type', 'course')
+        .eq('item_id', course!.id)
+        .eq('orders.user_id', user!.id)
+        .in('orders.status', ['pending', 'completed'])
+        .limit(1);
+      return (data?.length ?? 0) > 0;
+    },
+  });
+
   const allLessons = useMemo(() => sections.flatMap((s: any) => s.lessons), [sections]);
   const totalLessons = allLessons.length;
   const totalDuration = allLessons.reduce((s: number, l: any) => s + (l.duration_minutes || 0), 0);
@@ -374,6 +391,13 @@ const CourseDetail = () => {
                     <Play className="h-4 w-4 mr-2" />
                     {completedIds.size > 0 ? 'Continue Learning' : 'Start Learning'}
                   </Button>
+                ) : hasPendingOrder ? (
+                  <div className="space-y-2">
+                    <Button className="w-full h-12" variant="secondary" disabled>
+                      <Clock className="h-4 w-4 mr-2" /> Order Pending Verification
+                    </Button>
+                    <p className="text-xs text-center text-muted-foreground">Your purchase is being verified by admin.</p>
+                  </div>
                 ) : (
                   <>
                     <Button className="w-full h-12 bg-accent hover:bg-accent/90 text-accent-foreground font-semibold" onClick={() => addItem({ id: course.id, type: 'course', title: course.title, price: originalPrice, discount_price: course.discount_price ?? undefined })}>
