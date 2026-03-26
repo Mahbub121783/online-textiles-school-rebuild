@@ -83,13 +83,13 @@ const Checkout = () => {
     });
   const bankGateway = getGateway('bank');
 
-  const selectedGatewayData = activeGateways.find((g: any) => {
-    const methodName = paymentMethod.replace('_send_money', '');
-    return g.gateway_name === methodName;
-  });
-  const isSendMoneyMethod = paymentMethod.endsWith('_send_money');
-  const sendMoneyNumber = isSendMoneyMethod ? selectedGatewayData?.credentials?.phone_number : null;
-  const sendMoneyAccountType = isSendMoneyMethod ? selectedGatewayData?.credentials?.account_type : null;
+  // Get details for the selected manual sub-method
+  const selectedManualGateway = manualSubMethod
+    ? activeGateways.find((g: any) => g.gateway_name === manualSubMethod)
+    : null;
+
+  const isManualPayment = paymentMethod === 'manual';
+  const needsTxId = isManualPayment || paymentMethod === 'bank';
 
   const applyCoupon = async () => {
     if (!couponCode.trim()) return;
