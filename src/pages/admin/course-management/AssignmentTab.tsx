@@ -160,7 +160,7 @@ const AssignmentTab = () => {
                 ) : assignments.map((a: any) => (
                   <TableRow key={a.id}>
                     <TableCell className="font-medium text-sm">{a.title}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground truncate max-w-[150px]">{a.courses?.title || '—'}</TableCell>
+                    <TableCell className="text-sm text-muted-foreground truncate max-w-[150px]">{a.courses?.title || <Badge variant="outline" className="text-[10px]">Independent</Badge>}</TableCell>
                     <TableCell className="text-sm">{a.max_score}</TableCell>
                     <TableCell className="text-sm">{a.due_days}d</TableCell>
                     <TableCell>

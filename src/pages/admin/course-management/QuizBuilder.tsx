@@ -225,9 +225,12 @@ const QuizBuilder = ({ quizId, onBack }: Props) => {
         </div>
         <div>
           <Label className="text-xs">Course</Label>
-          <Select value={quiz.course_id} onValueChange={v => setQuiz(f => ({ ...f, course_id: v }))}>
+          <Select value={quiz.course_id || '_independent'} onValueChange={v => setQuiz(f => ({ ...f, course_id: v === '_independent' ? '' : v }))}>
             <SelectTrigger className="h-9"><SelectValue placeholder="Select course" /></SelectTrigger>
-            <SelectContent>{courses.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}</SelectContent>
+            <SelectContent>
+              <SelectItem value="_independent">Independent (No Course)</SelectItem>
+              {courses.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}
+            </SelectContent>
           </Select>
         </div>
         <div>
