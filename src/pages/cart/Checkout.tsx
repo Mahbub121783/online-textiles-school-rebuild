@@ -175,8 +175,9 @@ const Checkout = () => {
     e.preventDefault();
     if (items.length === 0) return;
 
-    // Validate send money requires transaction ID
-    if (isSendMoneyMethod && !transactionId.trim()) {
+    // Validate send money / manual / bank requires transaction ID
+    const needsTxId = isSendMoneyMethod || paymentMethod === 'manual' || paymentMethod === 'bank';
+    if (needsTxId && !transactionId.trim()) {
       toast.error('Please enter the Transaction ID after sending money');
       return;
     }
@@ -253,8 +254,8 @@ const Checkout = () => {
         }
       }
 
-      // Send Money payment -- order stays pending for admin verification
-      if (isSendMoneyMethod && total > 0) {
+      // Send Money / Manual / Bank payment -- order stays pending for admin verification
+      if ((isSendMoneyMethod || paymentMethod === 'manual' || paymentMethod === 'bank') && total > 0) {
         clearCart();
         toast.success('Order placed! Your payment will be verified by admin.');
         navigate('/dashboard');
@@ -401,9 +402,14 @@ const Checkout = () => {
                     </Label>
                   </div>
 
-                  {/* Manual fallback if no gateways */}
+                  {/* SSLCommerz */}
+                  {getGateway('sslcommerz') && (
+                    <PaymentOption value="sslcommerz" icon={gatewayIcons.sslcommerz} title="SSLCommerz" subtitle="Pay via SSLCommerz gateway (Cards, MFS, Net Banking)" />
+                  )}
+
+                  {/* Manual fallback if no gateways configured */}
                   {activeGateways.length === 0 && (
-                    <PaymentOption value="manual" icon={<CreditCard className="h-5 w-5 text-primary" />} title="Manual Payment" subtitle="Contact admin for payment instructions" />
+                    <PaymentOption value="manual" icon={<CreditCard className="h-5 w-5 text-primary" />} title="Manual Payment" subtitle="Send money via bKash/Nagad/Rocket and provide Transaction ID" />
                   )}
                 </RadioGroup>
 
@@ -440,8 +446,30 @@ const Checkout = () => {
                     <p>Branch: {bankGateway.credentials?.branch}</p>
                     {bankGateway.credentials?.routing_number && <p>Routing: {bankGateway.credentials.routing_number}</p>}
                     <div className="space-y-1 mt-3">
-                      <Label className="text-sm">Transaction Reference</Label>
-                      <Input placeholder="Enter bank reference number" value={transactionId} onChange={(e) => setTransactionId(e.target.value)} />
+                      <Label className="text-sm">Transaction Reference *</Label>
+                      <Input placeholder="Enter bank reference number" value={transactionId} onChange={(e) => setTransactionId(e.target.value)} required />
+                    </div>
+                  </div>
+                )}
+
+                {/* Manual Payment Instructions (when no gateways configured) */}
+                {paymentMethod === 'manual' && (
+                  <div className="bg-muted rounded-lg p-4 space-y-3">
+                    <div className="text-center">
+                      <p className="text-sm font-medium text-muted-foreground mb-1">Send ৳{total.toLocaleString()} via bKash / Nagad / Rocket</p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Contact admin for payment number, or check the website for payment instructions.
+                      </p>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-sm">Transaction ID *</Label>
+                      <Input
+                        placeholder="Enter your Transaction ID (e.g., TRX1234ABCD)"
+                        value={transactionId}
+                        onChange={(e) => setTransactionId(e.target.value)}
+                        required
+                      />
+                      <p className="text-xs text-muted-foreground">After sending money, enter the Transaction ID you received.</p>
                     </div>
                   </div>
                 )}
