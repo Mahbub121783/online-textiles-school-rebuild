@@ -180,9 +180,9 @@ const CloudinarySettingsTab = () => {
 
   const statusBadge = (status: string) => {
     if (status === 'active')
-      return <Badge className="bg-emerald-500/15 text-emerald-600 border-emerald-500/30 hover:bg-emerald-500/20">Active</Badge>;
+      return <Badge className="bg-success/15 text-success border-success/30 hover:bg-success/20">Active</Badge>;
     if (status === 'full')
-      return <Badge className="bg-amber-500/15 text-amber-600 border-amber-500/30 hover:bg-amber-500/20">Full</Badge>;
+      return <Badge className="bg-warning/15 text-warning border-warning/30 hover:bg-warning/20">Full</Badge>;
     return <Badge variant="destructive">Error</Badge>;
   };
 
