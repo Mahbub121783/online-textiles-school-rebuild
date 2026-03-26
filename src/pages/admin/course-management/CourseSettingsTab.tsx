@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { toast } from 'sonner';
-import { Search, UserPlus, UserMinus, ShieldCheck, ShieldOff, Lock, Unlock, MoreHorizontal } from 'lucide-react';
+import { Search, UserPlus, UserMinus, ShieldCheck, ShieldOff, Lock, Unlock, MoreHorizontal, Award } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 const CourseSettingsTab = () => {
