@@ -2121,6 +2121,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      increment_ebook_download: {
+        Args: { _ebook_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role:

@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
 import { Library } from 'lucide-react';
 
 const MyEbooks = () => {
@@ -25,9 +26,23 @@ const MyEbooks = () => {
       const ebookIds = orderItems.map((oi: any) => oi.item_id);
       const { data: ebooks } = await supabase
         .from('ebooks')
-        .select('*')
+        .select('id, title, slug, author, cover_url, page_count')
         .in('id', ebookIds);
       return ebooks ?? [];
+    },
+  });
+
+  const { data: progressMap = {} } = useQuery({
+    queryKey: ['my-ebooks-progress', user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('ebook_reading_progress')
+        .select('ebook_id, current_page, total_pages, progress_pct')
+        .eq('user_id', user!.id);
+      const map: Record<string, { current_page: number; total_pages: number; progress_pct: number }> = {};
+      (data ?? []).forEach((p: any) => { map[p.ebook_id] = p; });
+      return map;
     },
   });
 
@@ -53,24 +68,38 @@ const MyEbooks = () => {
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          {purchasedEbooks.map((ebook: any) => (
-            <div key={ebook.id} className="bg-card border rounded-xl overflow-hidden group hover:shadow-md transition-shadow">
-              <div className="aspect-[3/4] relative overflow-hidden bg-muted">
-                <img
-                  src={ebook.cover_url || '/placeholder.svg'}
-                  alt={ebook.title}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                />
+          {purchasedEbooks.map((ebook: any) => {
+            const progress = progressMap[ebook.id];
+            const pct = progress?.progress_pct || 0;
+            return (
+              <div key={ebook.id} className="bg-card border rounded-xl overflow-hidden group hover:shadow-md transition-shadow">
+                <div className="aspect-[3/4] relative overflow-hidden bg-muted">
+                  <img
+                    src={ebook.cover_url || '/placeholder.svg'}
+                    alt={ebook.title}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                  />
+                </div>
+                <div className="p-3">
+                  <h3 className="font-heading font-bold text-sm line-clamp-2 mb-1">{ebook.title}</h3>
+                  <p className="text-xs text-muted-foreground mb-2">{ebook.author}</p>
+                  {progress && (
+                    <div className="mb-2">
+                      <Progress value={pct} className="h-1.5 mb-1" />
+                      <p className="text-[10px] text-muted-foreground">
+                        {pct > 0
+                          ? `Resume from page ${progress.current_page} · ${pct}%`
+                          : 'Not started'}
+                      </p>
+                    </div>
+                  )}
+                  <Button size="sm" className="w-full" onClick={() => navigate(`/read/${ebook.id}`)}>
+                    {progress && pct > 0 ? 'Continue Reading' : 'Read Now'}
+                  </Button>
+                </div>
               </div>
-              <div className="p-3">
-                <h3 className="font-heading font-bold text-sm line-clamp-2 mb-1">{ebook.title}</h3>
-                <p className="text-xs text-muted-foreground mb-2">{ebook.author}</p>
-                <Button size="sm" className="w-full" onClick={() => navigate(`/read/${ebook.id}`)}>
-                  Read Now
-                </Button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
