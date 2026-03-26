@@ -1,13 +1,20 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useParams, useNavigate, Navigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useMarkLessonComplete, useLessonProgress, useIsEnrolled } from '@/hooks/useEnrollments';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { ChevronDown, ChevronLeft, ChevronRight, CheckCircle2, Circle, Play, FileText, Download, Menu, X } from 'lucide-react';
+import {
+  ChevronDown, ChevronLeft, ChevronRight, CheckCircle2, Circle, Play,
+  FileText, Download, Menu, X, BookOpen, ClipboardList, Monitor, ExternalLink, Lock, Clock
+} from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
+import { format } from 'date-fns';
 
 const LessonPlayer = () => {
   const { courseSlug, lessonId } = useParams();
@@ -15,7 +22,6 @@ const LessonPlayer = () => {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
-  // Fetch course by slug
   const { data: course } = useQuery({
     queryKey: ['course-by-slug', courseSlug],
     queryFn: async () => {
@@ -27,7 +33,6 @@ const LessonPlayer = () => {
 
   const { data: isEnrolled } = useIsEnrolled(course?.id);
 
-  // Fetch curriculum
   const { data: sections = [] } = useQuery({
     queryKey: ['course-curriculum', course?.id],
     enabled: !!course?.id,
@@ -55,6 +60,41 @@ const LessonPlayer = () => {
 
   const completedIds = new Set(progressData.filter((p: any) => p.completed).map((p: any) => p.lesson_id));
   const isCurrentCompleted = lessonId ? completedIds.has(lessonId) : false;
+
+  // Fetch linked materials for current lesson
+  const { data: lessonMaterials = [] } = useQuery({
+    queryKey: ['lesson-materials-player', lessonId],
+    enabled: !!lessonId,
+    queryFn: async () => {
+      const { data } = await supabase.from('lesson_materials').select('*').eq('lesson_id', lessonId!);
+      return data ?? [];
+    },
+  });
+
+  const { data: linkedQuizzes = [] } = useQuery({
+    queryKey: ['linked-quizzes', lessonId],
+    enabled: lessonMaterials.filter(m => m.material_type === 'quiz').length > 0,
+    queryFn: async () => {
+      const ids = lessonMaterials.filter(m => m.material_type === 'quiz').map(m => m.material_id);
+      if (ids.length === 0) return [];
+      const { data } = await supabase.from('quizzes').select('*').in('id', ids);
+      return data ?? [];
+    },
+  });
+
+  const { data: linkedAssignments = [] } = useQuery({
+    queryKey: ['linked-assignments', lessonId],
+    enabled: lessonMaterials.filter(m => m.material_type === 'assignment').length > 0,
+    queryFn: async () => {
+      const ids = lessonMaterials.filter(m => m.material_type === 'assignment').map(m => m.material_id);
+      if (ids.length === 0) return [];
+      const { data } = await supabase.from('assignments').select('*').in('id', ids);
+      return data ?? [];
+    },
+  });
+
+  const resources: { name: string; url: string; type: string }[] = Array.isArray(currentLesson?.resources) ? currentLesson.resources : [];
+  const isDripped = currentLesson?.scheduled_unlock_at && new Date(currentLesson.scheduled_unlock_at) > new Date();
 
   const getEmbedUrl = (lesson: any) => {
     if (!lesson?.video_url) return null;
@@ -90,6 +130,11 @@ const LessonPlayer = () => {
 
   const embedUrl = getEmbedUrl(currentLesson);
 
+  const hasQuizzes = linkedQuizzes.length > 0;
+  const hasAssignments = linkedAssignments.length > 0;
+  const hasResources = resources.length > 0;
+  const hasLiveClass = !!currentLesson?.live_class_url;
+
   return (
     <div className="min-h-screen flex flex-col bg-background">
       {/* Top bar */}
@@ -106,83 +151,197 @@ const LessonPlayer = () => {
       <div className="flex flex-1 overflow-hidden">
         {/* Main content */}
         <div className="flex-1 flex flex-col overflow-y-auto">
-          {/* Video */}
-          <div className="aspect-video bg-black w-full">
-            {embedUrl ? (
-              <iframe src={embedUrl} className="w-full h-full" allowFullScreen allow="autoplay; encrypted-media" />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-                <Play className="h-16 w-16 opacity-30" />
+          {isDripped ? (
+            <div className="flex flex-col items-center justify-center py-24 text-center gap-4">
+              <div className="p-4 rounded-full bg-muted">
+                <Lock className="h-10 w-10 text-muted-foreground" />
               </div>
-            )}
-          </div>
-
-          {/* Lesson info */}
-          <div className="p-4 md:p-6 space-y-4">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="font-heading text-xl font-bold">{currentLesson?.title || 'Select a lesson'}</h2>
-                {currentLesson?.duration_minutes && (
-                  <p className="text-sm text-muted-foreground mt-1">{currentLesson.duration_minutes} min</p>
+              <h2 className="font-heading text-xl font-bold">Content Locked</h2>
+              <p className="text-sm text-muted-foreground">
+                This lesson unlocks on {format(new Date(currentLesson.scheduled_unlock_at), 'PPP p')}
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Video with anti-download overlay */}
+              <div className="aspect-video bg-black w-full relative" onContextMenu={e => e.preventDefault()}>
+                {embedUrl ? (
+                  <>
+                    <iframe
+                      src={embedUrl}
+                      className="w-full h-full"
+                      allowFullScreen
+                      allow="autoplay; encrypted-media"
+                      sandbox="allow-scripts allow-same-origin allow-presentation"
+                    />
+                    <div className="absolute inset-0 pointer-events-none" />
+                  </>
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                    <Play className="h-16 w-16 opacity-30" />
+                  </div>
                 )}
               </div>
-              {!isCurrentCompleted && currentLesson && (
-                <Button
-                  onClick={handleMarkComplete}
-                  disabled={markComplete.isPending}
-                  className="bg-accent hover:bg-accent-hover text-accent-foreground shrink-0"
-                >
-                  <CheckCircle2 className="h-4 w-4 mr-2" />
-                  Mark Complete
-                </Button>
-              )}
-              {isCurrentCompleted && (
-                <span className="text-sm font-medium text-green-600 flex items-center gap-1">
-                  <CheckCircle2 className="h-4 w-4" /> Completed
-                </span>
-              )}
-            </div>
 
-            {currentLesson?.description && (
-              <div className="prose prose-sm max-w-none text-muted-foreground">
-                <p>{currentLesson.description}</p>
+              {/* Lesson info & tabs */}
+              <div className="p-4 md:p-6 space-y-4">
+                {/* Title and mark complete */}
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h2 className="font-heading text-xl font-bold">{currentLesson?.title || 'Select a lesson'}</h2>
+                    <div className="flex items-center gap-2 mt-1">
+                      {currentLesson?.duration_minutes > 0 && (
+                        <span className="text-sm text-muted-foreground flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{currentLesson.duration_minutes} min</span>
+                      )}
+                      {currentLesson?.status && (
+                        <Badge variant="outline" className="text-[10px]">{currentLesson.status}</Badge>
+                      )}
+                    </div>
+                  </div>
+                  {!isCurrentCompleted && currentLesson && (
+                    <Button
+                      onClick={handleMarkComplete}
+                      disabled={markComplete.isPending}
+                      className="bg-accent hover:bg-accent-hover text-accent-foreground shrink-0"
+                    >
+                      <CheckCircle2 className="h-4 w-4 mr-2" />
+                      Mark Complete
+                    </Button>
+                  )}
+                  {isCurrentCompleted && (
+                    <span className="text-sm font-medium text-green-600 flex items-center gap-1">
+                      <CheckCircle2 className="h-4 w-4" /> Completed
+                    </span>
+                  )}
+                </div>
+
+                {/* Content Tabs */}
+                <Tabs defaultValue="overview">
+                  <TabsList className="flex-wrap h-auto">
+                    <TabsTrigger value="overview" className="text-xs">Overview</TabsTrigger>
+                    {hasQuizzes && <TabsTrigger value="quizzes" className="text-xs">Quizzes ({linkedQuizzes.length})</TabsTrigger>}
+                    {hasAssignments && <TabsTrigger value="assignments" className="text-xs">Assignments ({linkedAssignments.length})</TabsTrigger>}
+                    {hasResources && <TabsTrigger value="materials" className="text-xs">Materials ({resources.length})</TabsTrigger>}
+                    {hasLiveClass && <TabsTrigger value="live" className="text-xs">Live Class</TabsTrigger>}
+                  </TabsList>
+
+                  <TabsContent value="overview" className="mt-3 space-y-4">
+                    {currentLesson?.description ? (
+                      <div className="prose prose-sm max-w-none text-foreground" dangerouslySetInnerHTML={{ __html: currentLesson.description }} />
+                    ) : (
+                      <p className="text-sm text-muted-foreground">No description provided.</p>
+                    )}
+                    {currentLesson?.instructor_notes && (
+                      <div className="bg-muted/50 rounded-lg p-4">
+                        <h4 className="font-medium text-sm mb-1 flex items-center gap-2"><FileText className="h-4 w-4" /> Instructor Notes</h4>
+                        <p className="text-sm text-muted-foreground">{currentLesson.instructor_notes}</p>
+                      </div>
+                    )}
+                    {currentLesson?.resource_url && (
+                      <a href={currentLesson.resource_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm text-primary hover:underline">
+                        <Download className="h-4 w-4" /> Download Resources
+                      </a>
+                    )}
+                  </TabsContent>
+
+                  <TabsContent value="quizzes" className="mt-3 space-y-2">
+                    {linkedQuizzes.map((quiz: any) => (
+                      <Card key={quiz.id} className="hover:shadow-sm transition-shadow">
+                        <CardContent className="p-4 flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <div className="p-2 rounded-md bg-primary/10">
+                              <BookOpen className="h-4 w-4 text-primary" />
+                            </div>
+                            <div>
+                              <p className="text-sm font-semibold">{quiz.title}</p>
+                              {quiz.time_limit_minutes && <p className="text-xs text-muted-foreground">{quiz.time_limit_minutes} min time limit</p>}
+                            </div>
+                          </div>
+                          <Button size="sm" className="bg-accent hover:bg-accent-hover text-accent-foreground gap-1" onClick={() => navigate(`/quiz/${quiz.id}`)}>
+                            Start Quiz
+                          </Button>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </TabsContent>
+
+                  <TabsContent value="assignments" className="mt-3 space-y-2">
+                    {linkedAssignments.map((assign: any) => (
+                      <Card key={assign.id} className="hover:shadow-sm transition-shadow">
+                        <CardContent className="p-4 flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <div className="p-2 rounded-md bg-primary/10">
+                              <ClipboardList className="h-4 w-4 text-primary" />
+                            </div>
+                            <div>
+                              <p className="text-sm font-semibold">{assign.title}</p>
+                              {assign.due_days && <p className="text-xs text-muted-foreground">Due in {assign.due_days} days</p>}
+                            </div>
+                          </div>
+                          <Button size="sm" className="bg-accent hover:bg-accent-hover text-accent-foreground gap-1" onClick={() => navigate(`/assignment/${assign.id}`)}>
+                            Start Assignment
+                          </Button>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </TabsContent>
+
+                  <TabsContent value="materials" className="mt-3 space-y-2">
+                    {resources.map((r, i) => (
+                      <div key={i} className="flex items-center gap-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors">
+                        <div className="p-2 rounded-md bg-muted">
+                          <Download className="h-4 w-4 text-muted-foreground" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">{r.name}</p>
+                          <Badge variant="outline" className="text-[10px] mt-0.5">{r.type}</Badge>
+                        </div>
+                        <a href={r.url} target="_blank" rel="noreferrer">
+                          <Button variant="outline" size="sm" className="text-xs gap-1">
+                            <Download className="h-3 w-3" /> Download
+                          </Button>
+                        </a>
+                      </div>
+                    ))}
+                  </TabsContent>
+
+                  <TabsContent value="live" className="mt-3">
+                    <Card className="border-primary/20">
+                      <CardContent className="p-4 flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className="p-2 rounded-md bg-primary/10">
+                            <Monitor className="h-5 w-5 text-primary" />
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold">Live Class — {currentLesson?.live_class_platform || 'Zoom'}</p>
+                            <p className="text-xs text-muted-foreground">Click to join the live session</p>
+                          </div>
+                        </div>
+                        <a href={currentLesson?.live_class_url} target="_blank" rel="noreferrer">
+                          <Button size="sm" className="bg-accent hover:bg-accent-hover text-accent-foreground gap-1">
+                            <ExternalLink className="h-3 w-3" /> Join Now
+                          </Button>
+                        </a>
+                      </CardContent>
+                    </Card>
+                  </TabsContent>
+                </Tabs>
+
+                {/* Navigation */}
+                <div className="flex items-center justify-between border-t pt-4">
+                  <Button variant="outline" disabled={!prevLesson} onClick={() => prevLesson && navigate(`/learn/${courseSlug}/${prevLesson.id}`)}>
+                    <ChevronLeft className="h-4 w-4 mr-1" /> Previous
+                  </Button>
+                  <span className="text-xs text-muted-foreground">
+                    {currentIndex + 1} / {allLessons.length}
+                  </span>
+                  <Button variant="outline" disabled={!nextLesson} onClick={() => nextLesson && navigate(`/learn/${courseSlug}/${nextLesson.id}`)}>
+                    Next <ChevronRight className="h-4 w-4 ml-1" />
+                  </Button>
+                </div>
               </div>
-            )}
-
-            {currentLesson?.instructor_notes && (
-              <div className="bg-muted/50 rounded-lg p-4">
-                <h4 className="font-medium text-sm mb-1 flex items-center gap-2"><FileText className="h-4 w-4" /> Instructor Notes</h4>
-                <p className="text-sm text-muted-foreground">{currentLesson.instructor_notes}</p>
-              </div>
-            )}
-
-            {currentLesson?.resource_url && (
-              <a href={currentLesson.resource_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm text-primary hover:underline">
-                <Download className="h-4 w-4" /> Download Resources
-              </a>
-            )}
-
-            {/* Navigation */}
-            <div className="flex items-center justify-between border-t pt-4">
-              <Button
-                variant="outline"
-                disabled={!prevLesson}
-                onClick={() => prevLesson && navigate(`/learn/${courseSlug}/${prevLesson.id}`)}
-              >
-                <ChevronLeft className="h-4 w-4 mr-1" /> Previous
-              </Button>
-              <span className="text-xs text-muted-foreground">
-                {currentIndex + 1} / {allLessons.length}
-              </span>
-              <Button
-                variant="outline"
-                disabled={!nextLesson}
-                onClick={() => nextLesson && navigate(`/learn/${courseSlug}/${nextLesson.id}`)}
-              >
-                Next <ChevronRight className="h-4 w-4 ml-1" />
-              </Button>
-            </div>
-          </div>
+            </>
+          )}
         </div>
 
         {/* Sidebar curriculum */}
@@ -205,15 +364,19 @@ const LessonPlayer = () => {
                         {section.lessons.map((lesson: any) => {
                           const isActive = lesson.id === lessonId;
                           const done = completedIds.has(lesson.id);
+                          const locked = lesson.scheduled_unlock_at && new Date(lesson.scheduled_unlock_at) > new Date();
                           return (
                             <button
                               key={lesson.id}
-                              onClick={() => navigate(`/learn/${courseSlug}/${lesson.id}`)}
+                              onClick={() => !locked && navigate(`/learn/${courseSlug}/${lesson.id}`)}
+                              disabled={!!locked}
                               className={`flex items-center gap-2 w-full px-2 py-1.5 rounded text-xs text-left transition-colors ${
-                                isActive ? 'bg-primary/10 text-primary font-medium' : 'hover:bg-muted text-muted-foreground'
+                                isActive ? 'bg-primary/10 text-primary font-medium' : locked ? 'opacity-50 cursor-not-allowed text-muted-foreground' : 'hover:bg-muted text-muted-foreground'
                               }`}
                             >
-                              {done ? (
+                              {locked ? (
+                                <Lock className="h-3.5 w-3.5 shrink-0" />
+                              ) : done ? (
                                 <CheckCircle2 className="h-3.5 w-3.5 text-green-600 shrink-0" />
                               ) : (
                                 <Circle className="h-3.5 w-3.5 shrink-0" />
