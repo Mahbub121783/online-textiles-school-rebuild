@@ -155,28 +155,13 @@ const EbookDetail = () => {
               )}
 
               {isPurchased ? (
-                <div className="space-y-3">
-                  <Button
-                    size="lg"
-                    className="bg-accent hover:bg-accent-hover text-accent-foreground gap-2"
-                    onClick={handleReadNow}
-                    disabled={loadingReader}
-                  >
-                    {loadingReader ? <Loader2 className="h-5 w-5 animate-spin" /> : <BookOpen className="h-5 w-5" />}
-                    {loadingReader ? 'Loading Reader...' : 'Read Now'}
-                  </Button>
-                  {secureUrl && (
-                    <div className="mt-4 border rounded-xl overflow-hidden" style={{ height: '600px' }}>
-                      <iframe
-                        src={secureUrl}
-                        className="w-full h-full"
-                        title={ebook.title}
-                        sandbox="allow-same-origin allow-scripts"
-                        referrerPolicy="no-referrer"
-                      />
-                    </div>
-                  )}
-                </div>
+                <Button
+                  size="lg"
+                  className="bg-accent hover:bg-accent-hover text-accent-foreground gap-2"
+                  onClick={handleReadNow}
+                >
+                  <BookOpen className="h-5 w-5" /> Read Now
+                </Button>
               ) : (
                 <div className="flex gap-3">
                   <Button

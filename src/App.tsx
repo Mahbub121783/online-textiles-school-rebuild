@@ -171,6 +171,7 @@ const App = () => (
                 <Route path="/learn/:courseSlug/:lessonId" element={<LessonPlayer />} />
                 <Route path="/quiz/:quizId" element={<QuizPlayer />} />
                 <Route path="/assignment/:assignmentId" element={<AssignmentSubmit />} />
+                <Route path="/read/:ebookId" element={<EbookReader />} />
                 {/* Dynamic CMS pages - must be before 404 */}
                 <Route path="/:slug" element={<DynamicPage />} />
                 <Route path="*" element={<NotFound />} />
