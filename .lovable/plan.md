@@ -1,87 +1,105 @@
 
 
-## Plan: Advanced Certificate Management System
+## Plan: Fix Certificate System — PDF Layout, Drag UX, Font Controls, Course Assignment
 
-### Overview
-Rebuild the certificate system from a static template picker into a full-featured certificate builder with background image upload, draggable field positioning, download condition rules, course assignment, PDF generation, download tracking, and live preview.
+### Issues Identified
 
-### Database Changes
+1. **PDF layout broken on download**: The canvas renders at display size (e.g. 600px wide) but `renderCertificateToCanvas` always uses 1122x793. The preview canvas is scaled down via `drawImage`, but the actual PDF generation uses the full 1122x793 — this is correct. However, the font sizes in `fields_config` are designed for the 1122x793 canvas but are raw pixel values. When the background image has different proportions or when CORS fails silently, the PDF breaks.
 
-**New table: `certificate_templates`**
-- `id`, `name`, `background_url` (uploaded PNG/JPG), `fields_config` (JSONB — positions/visibility of each dynamic field), `download_rule` (enum: `gradebook_pass`, `course_complete`, `anytime`), `min_score_pct` (integer, used when rule = `gradebook_pass`), `custom_texts` (JSONB — extra text lines), `created_by`, `created_at`, `updated_at`
+2. **Drag is not smooth**: The canvas redraws via `renderPreview` which is triggered by `useEffect` on `fields` change. But `renderPreview` loads the background image every frame — extremely slow. Drag updates `fields` state on every mouse move, causing async image loads per frame.
 
-**Alter `courses` table** — the existing `certificate_template_id` column (integer) needs to reference templates. We'll add a new UUID column `cert_template_id` referencing `certificate_templates`.
+3. **Font style limited**: No italic option, no font family selection. Only normal/semibold/bold weights.
 
-**Alter `certificates` table** — add:
-- `download_count` (integer, default 0)
-- `template_snapshot` (JSONB — frozen copy of template at issue time for consistency)
-- `downloaded_at` (timestamptz, last download time)
+4. **No certificate assignment in Course Builder Settings tab**: The CourseBuilder Settings step (step 2) has a "Certificate" section but only shows a threshold percentage — no way to search/select/assign a certificate template.
 
-RLS: admins/instructors manage templates; students read their own certificates.
+5. **Builder UI needs polish**: No visual indicators on canvas showing which field is selected, no field labels on the canvas during editing.
 
-### Admin Certificate Builder (Rewrite `AdminCertificates.tsx`)
+### Fix Strategy
 
-**Three-tab layout:**
+#### 1. Fix `certificateRenderer.ts` — Robust PDF Generation
+- Cache the loaded background image so it's not re-fetched on every render
+- Scale font sizes proportionally to the canvas dimensions (use base resolution 1122x793)
+- Add italic support to `CertificateField` interface (`fontStyle: 'normal' | 'italic'`)
+- Add `fontFamily` field support (Arial, Times New Roman, Georgia, Courier)
+- Add `textAlign` support (left, center, right)
+- Ensure CORS handling with fallback (draw white bg if image fails)
+- For PDF: render at 2x resolution (2244x1586) for crisp output, then fit to A4 landscape
 
-1. **Templates Tab** — list all saved templates with thumbnail preview, course assignment count, total downloads. Create/Edit/Delete actions.
+#### 2. Fix Drag — Smooth Canvas Interaction
+- Pre-load and cache the background image once (store in a ref)
+- On drag, render synchronously from the cached image — no async per frame
+- Draw field labels/indicators on canvas during editing (dotted borders around selected field, small labels)
+- Add visual cursor feedback (grab/grabbing)
+- Debounce is unnecessary — just avoid async image loading in the drag loop
 
-2. **Builder Tab** (the core feature):
-   - **Left panel — Settings:**
-     - Template name input
-     - Background image uploader (PNG/JPG/JPEG) via Cloudinary
-     - Download rule selector: "Based on Gradebook Score" / "Course Completion Only" / "Always Available"
-     - If gradebook-based: minimum score percentage slider (connected to gradebook weighted scoring logic)
-     - Course assignment multi-select (which courses use this template)
-   - **Right panel — Visual Editor:**
-     - Shows uploaded background image as canvas (landscape A4 aspect ratio)
-     - Overlay draggable/repositionable field blocks: Student Name, Certificate Number, Course Title, Completion Date, Instructor Signature, Custom Text fields
-     - Each field has: position (x%, y%), font size, font color, font weight controls
-     - Live preview updates as fields are moved/configured
-   - **Preview button** — renders the certificate as it would appear in PDF with sample data
+#### 3. Enhanced Font Controls in Builder
+- Add `fontStyle` (normal/italic) toggle button per field
+- Add `fontFamily` dropdown (Arial, Times New Roman, Georgia, Courier New)
+- Add `textAlign` option (left/center/right)
+- All persisted in `fields_config` JSONB
 
-3. **Issued Certificates Tab** — table of all issued certificates across all courses with: student name, course, template used, score, issued date, download count. Filterable by course.
+#### 4. Certificate Assignment in CourseBuilder Settings
+- In CourseBuilder.tsx Settings step, replace the simple threshold input with a full certificate template selector:
+  - Searchable dropdown showing all saved certificate templates
+  - Each option shows template name, thumbnail preview, download rule badge
+  - Selected template shown with preview card
+  - Save updates `cert_template_id` on the course
+- Also add this to CourseSettingsTab.tsx (admin) as an action in the dropdown
 
-### PDF Download System
+#### 5. Builder UI Improvements
+- Show field position indicators on canvas (small colored dots with labels)
+- Highlight selected field with a border/glow on the canvas
+- Add "Add Custom Field" button to add extra text fields
+- Show grid/guides toggle for alignment help
+- Better preview section with "Download Sample PDF" button to test output
 
-- Use `html-to-canvas` + `jsPDF` (or pure canvas approach) to render the certificate client-side:
-  - Load background image onto canvas
-  - Overlay text fields at stored x/y positions with configured fonts
-  - Export as PDF (A4 landscape)
-- Download button on student `CertificatesPage.tsx`:
-  - Check download eligibility based on template's `download_rule`:
-    - `gradebook_pass`: fetch student's gradebook final score, compare to `min_score_pct`
-    - `course_complete`: check `enrollments.completed_at` is not null
-    - `anytime`: always allowed
-  - Profile completeness check remains (100% required)
-  - Increment `download_count` on successful download
-- Preview mode in admin builder uses same rendering pipeline with sample data
+### Files to Modify
 
-### Instructor Certificates Page Update
+| File | Changes |
+|------|---------|
+| `src/lib/certificateRenderer.ts` | Image caching, 2x resolution PDF, italic/fontFamily/textAlign support, sync render method |
+| `src/pages/admin/AdminCertificates.tsx` | Cached image ref, sync drag rendering, field indicators on canvas, italic/fontFamily/textAlign controls, add custom field button, sample PDF download |
+| `src/pages/instructor/CourseBuilder.tsx` | Certificate template selector in Settings step with search |
+| `src/pages/admin/course-management/CourseSettingsTab.tsx` | Certificate template assignment action in dropdown |
+| `src/pages/dashboard/CertificatesPage.tsx` | Minor: pass fontFamily/fontStyle to renderer |
 
-- Show templates assigned to their courses
-- View issued certificates for their courses with download stats
-- Can preview how the certificate looks for their course
+### Technical Details
 
-### Student Certificates Page Update
+**Image caching approach**:
+```text
+useRef<HTMLImageElement | null> for cached background
+Load once on backgroundUrl change
+Sync render function: draw cached image + overlay fields
+No await in drag loop
+```
 
-- Show eligibility status per certificate (why locked: profile incomplete, score too low, course not finished)
-- Download as PDF button (generates on-the-fly using template config)
-- Show download count per certificate
+**CertificateField interface additions**:
+```text
+fontStyle: 'normal' | 'italic'
+fontFamily: 'Arial' | 'Times New Roman' | 'Georgia' | 'Courier New'
+textAlign: 'left' | 'center' | 'right'
+```
 
-### Files
+**PDF quality fix**:
+```text
+Render canvas at 2244x1586 (2x A4 landscape)
+Export as JPEG quality 0.95
+jsPDF format matches canvas dimensions
+Result: crisp text, properly positioned elements
+```
 
-| Action | File | Purpose |
-|--------|------|---------|
-| Migration | SQL | Create `certificate_templates`, alter `certificates` + `courses` |
-| Rewrite | `src/pages/admin/AdminCertificates.tsx` | Full 3-tab certificate management with visual builder |
-| Create | `src/lib/certificateRenderer.ts` | Canvas-based PDF generation utility |
-| Edit | `src/pages/dashboard/CertificatesPage.tsx` | Add eligibility logic + PDF download |
-| Edit | `src/pages/instructor/InstructorCertificates.tsx` | Add template preview + download stats |
+**Course Builder certificate selector**:
+```text
+Fetch certificate_templates via useQuery
+Searchable select with template name + rule badge
+On select: update form.cert_template_id
+On save: persist to courses table
+```
 
 ### Implementation Sequence
-1. Database migration (new table + alter existing)
-2. Create `certificateRenderer.ts` (canvas + jsPDF PDF generation)
-3. Rewrite `AdminCertificates.tsx` with 3-tab layout and visual builder
-4. Update student `CertificatesPage.tsx` with eligibility + PDF download
-5. Update instructor certificates with stats
+1. Update `CertificateField` interface and renderer with caching, 2x quality, new font props
+2. Rewrite AdminCertificates builder with cached sync rendering, smooth drag, enhanced controls
+3. Add certificate template selector to CourseBuilder Settings
+4. Add certificate assignment to admin CourseSettingsTab
+5. Update student CertificatesPage to pass new font properties
 
