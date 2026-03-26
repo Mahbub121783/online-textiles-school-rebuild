@@ -383,7 +383,7 @@ const Checkout = () => {
                   <div className="space-y-2"><Label>Phone *</Label><Input value={formData.phone} onChange={(e) => update('phone', e.target.value)} required /></div>
                   <div className="space-y-2">
                     <Label>District</Label>
-                    <Select onValueChange={(v) => update('district', v)}>
+                    <Select value={formData.district} onValueChange={(v) => update('district', v)}>
                       <SelectTrigger><SelectValue placeholder="Select district" /></SelectTrigger>
                       <SelectContent>{BD_DISTRICTS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
                     </Select>
