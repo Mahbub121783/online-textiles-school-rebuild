@@ -1,79 +1,69 @@
 
 
-## Plan: Fix Checkout Payment Flow + Wallet Top-Up & Withdrawal System
+## Plan: Admin Order Management + Student Order Tracking + Auto-Fulfillment
 
-### Problem Analysis
-1. **Checkout**: When "Manual Payment" is selected, no payment instructions (bKash/Nagad/Rocket numbers, SSLCommerz) appear. The current code only shows instructions for `_send_money` methods and `bank`, but when no gateways are configured, it falls back to a blank "Manual Payment" with no details.
-2. **Wallet**: Student wallet has a dummy "Add Funds" button (shows "Coming Soon"). No actual top-up request flow exists. No withdrawal option for students.
-3. **Admin**: No way to see/approve wallet top-up requests.
+### Problems Identified
 
-### Implementation Plan
+1. **No Admin Orders page**: There is no dedicated "Orders" menu/page in the admin panel where admins can see all orders, approve/reject manual payments, and view order details (items, user info, transaction ID).
+2. **No Student Orders page**: Students have no "My Orders" page showing pending/completed orders. They only see invoices.
+3. **No order approval flow**: When a manual payment order is placed (pending status), there is no admin mechanism to approve it, which should trigger enrollment creation, invoice update, and instructor revenue credit.
+4. **No notifications**: No notifications are sent when orders are placed or approved/rejected.
+5. **Orders data not flowing to Payment Dashboard**: The dashboard shows orders but has no approve/reject actions.
 
-#### 1. Database Migration — Create `wallet_topup_requests` table
-```sql
-CREATE TABLE public.wallet_topup_requests (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid NOT NULL,
-  amount numeric NOT NULL,
-  payment_method text NOT NULL,        -- bkash, nagad, rocket, bank
-  transaction_id text,
-  account_number text,                 -- sender's number
-  status text NOT NULL DEFAULT 'pending', -- pending, approved, rejected
-  admin_note text,
-  processed_by uuid,
-  processed_at timestamptz,
-  created_at timestamptz DEFAULT now()
-);
-ALTER TABLE public.wallet_topup_requests ENABLE ROW LEVEL SECURITY;
--- Users manage own requests, admins manage all
-CREATE POLICY "Users view own topup requests" ON public.wallet_topup_requests
-  FOR SELECT TO authenticated USING (auth.uid() = user_id OR has_role(auth.uid(), 'admin') OR has_role(auth.uid(), 'super_admin'));
-CREATE POLICY "Users insert own topup requests" ON public.wallet_topup_requests
-  FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
-CREATE POLICY "Admins update topup requests" ON public.wallet_topup_requests
-  FOR UPDATE TO authenticated USING (has_role(auth.uid(), 'admin') OR has_role(auth.uid(), 'super_admin'));
-```
+### Changes
 
-#### 2. Fix Checkout Payment Method Display
-- When no gateways are configured and "Manual Payment" shows, fetch payment instructions from `payment_gateways` table and display all active send-money numbers (bKash/Nagad/Rocket) with account details
-- Ensure SSLCommerz gateway option appears when active
-- Require Transaction ID for all manual/send-money methods before allowing "Place Order"
-- Show clear step-by-step instructions: "1. Send ৳X to [number] via [method] 2. Enter Transaction ID below"
+#### 1. Create `src/pages/admin/AdminOrders.tsx` (New File)
+Full order management page with:
+- Summary cards: Total Orders, Pending, Completed, Rejected
+- Filterable/searchable order table with: Order ID (short), Customer name, Items (course/ebook names), Payment method, Transaction ID, Sender number, Amount, Status, Date
+- Click on order row opens a detail dialog showing: full user details (name, email, phone, district from invoice), all order items with names, payment proof (method, TxID, sender number)
+- **Approve** button: updates order status to `completed`, updates invoice to `paid`, creates enrollments for courses, credits instructor revenue, sends approval notification to user
+- **Reject** button (with reason): updates order to `rejected`, updates invoice to `failed`, sends rejection notification to user
 
-#### 3. Rebuild Student Wallet Page (`WalletPage.tsx`)
-- Replace dummy "Add Funds" with a dialog containing:
-  - Amount input
-  - Payment method selector (bKash/Nagad/Rocket/Bank — fetched from active `payment_gateways` with send_money mode)
-  - Show the admin's number/account details for selected method
-  - Transaction ID input (required)
-  - Submit button → inserts into `wallet_topup_requests`
-  - Success notice: "Please wait 10-15 minutes. Your balance will be loaded after admin verification."
-- Add "Request Withdrawal" button (similar to instructor wallet) with method, amount, account number fields
-- Show pending top-up requests with status badges
+#### 2. Add Orders to Admin Sidebar (`AdminSidebar.tsx`)
+- Add "Orders" menu item under Payment collapsible submenu with `ShoppingCart` icon, URL `/admin/orders`
 
-#### 4. Update Instructor Wallet (`InstructorWallet.tsx`)
-- Add same "Add Funds" flow as student wallet (top-up request with payment proof)
+#### 3. Add Route in `App.tsx`
+- Add `<Route path="orders" element={<AdminOrders />} />` inside admin routes
 
-#### 5. Admin Wallet Management (`AdminWallets.tsx`)
-- Add a "Top-Up Requests" tab showing all pending `wallet_topup_requests`
-- Each request shows: user name, amount, payment method, transaction ID, date
-- Admin can Approve (credits wallet via `credit_wallet` RPC + updates status) or Reject (with note)
-- Also show withdrawal requests (existing `withdrawal_request` type in `wallet_transactions`)
+#### 4. Create `src/pages/dashboard/OrdersPage.tsx` (New File)
+Student-facing "My Orders" page showing:
+- All orders with status badges (pending/completed/rejected)
+- Order items (course/ebook names)
+- Payment method, transaction ID
+- Pending notice: "Your order is being verified by admin"
+- Completed: link to access course/ebook
 
-### Files to Create/Modify
+#### 5. Add Orders to Student Sidebar (`DashboardSidebar.tsx`)
+- Add "My Orders" nav item with `ShoppingCart` icon at `/dashboard/orders`
+
+#### 6. Add Student Orders Route in `App.tsx`
+- Add `<Route path="orders" element={<OrdersPage />} />` inside dashboard routes
+
+#### 7. Update Checkout (`Checkout.tsx`)
+- After placing a manual payment order, insert a notification to the user: "Order placed, pending verification"
+- Insert admin notification: "New order received from [user], requires verification"
+
+#### 8. Fix order approval logic (in AdminOrders)
+- On approve: create enrollments for course items, update order + invoice status, credit instructor revenue share, send notification
+- On reject: update order + invoice, send rejection notification with reason
+
+### Technical Details
+
+- **Order items join**: The admin orders page will join `orders` -> `order_items` -> `courses`/`ebooks` to show item names
+- **Invoice data for user details**: Join `invoices` table to get billing name, email, phone, district
+- **Notifications**: Use direct insert into `notifications` table for both admin and user notifications
+- **No DB migration needed**: All tables exist (`orders`, `order_items`, `invoices`, `enrollments`, `notifications`, `courses`, `ebooks`)
+- **Sender number**: Currently not stored on orders. Will store it in `payment_reference` field as `senderNumber|transactionId` format, or add it to order metadata. Better approach: store sender number in the invoice's existing `billing_phone` field (already captured in checkout form).
+
+### Files to Create/Edit
 
 | Action | File | Purpose |
 |--------|------|---------|
-| Migration | SQL | Create `wallet_topup_requests` table with RLS |
-| Edit | `src/pages/cart/Checkout.tsx` | Fix payment method display, show instructions for all methods |
-| Edit | `src/pages/dashboard/WalletPage.tsx` | Add Funds dialog with payment proof, withdrawal request, pending requests |
-| Edit | `src/pages/instructor/InstructorWallet.tsx` | Add same top-up request flow |
-| Edit | `src/pages/admin/AdminWallets.tsx` | Add top-up request approval/rejection tab |
-
-### Implementation Sequence
-1. Database migration for `wallet_topup_requests`
-2. Fix Checkout payment method display and instructions
-3. Rebuild WalletPage with Add Funds + Withdrawal
-4. Update InstructorWallet with Add Funds
-5. Enhance AdminWallets with request management
+| Create | `src/pages/admin/AdminOrders.tsx` | Full admin order management with approve/reject |
+| Create | `src/pages/dashboard/OrdersPage.tsx` | Student order tracking page |
+| Edit | `src/components/layout/AdminSidebar.tsx` | Add Orders to Payment submenu |
+| Edit | `src/components/layout/DashboardSidebar.tsx` | Add My Orders nav item |
+| Edit | `src/App.tsx` | Add routes for both pages |
+| Edit | `src/pages/cart/Checkout.tsx` | Add notifications on order creation |
 
