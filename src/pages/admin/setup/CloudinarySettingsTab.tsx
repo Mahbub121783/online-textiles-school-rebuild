@@ -127,11 +127,18 @@ const CloudinarySettingsTab = () => {
       const timestamp = Math.round(Date.now() / 1000).toString();
       const signature = await generateSha1(`timestamp=${timestamp}${account.api_secret}`);
 
-      // Tiny 1x1 transparent PNG as base64 data URI
-      const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVQIHWNgAAIABQABNjN9GQAAAAlwSFlzAAAWJQAAFiUBSVIk8AAAAA0lEQVQI12NgYPgPAAEDAQApkgMlAAAAAElFTkSuQmCC';
+      // Tiny 1x1 transparent PNG as a real File to avoid base64 decoding issues
+      const tinyPngBytes = Uint8Array.from([
+        137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82,
+        0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196,
+        137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156, 99, 248, 255, 255, 63,
+        0, 5, 254, 2, 254, 167, 53, 129, 132, 0, 0, 0, 0, 73, 69, 78, 68,
+        174, 66, 96, 130,
+      ]);
+      const tinyPngFile = new File([tinyPngBytes], 'cloudinary-test.png', { type: 'image/png' });
 
       const formData = new FormData();
-      formData.append('file', tinyPng);
+      formData.append('file', tinyPngFile);
       formData.append('api_key', account.api_key);
       formData.append('timestamp', timestamp);
       formData.append('signature', signature);
