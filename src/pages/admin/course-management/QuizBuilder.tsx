@@ -158,10 +158,10 @@ const QuizBuilder = ({ quizId, onBack }: Props) => {
 
   const saveQuizMutation = useMutation({
     mutationFn: async () => {
-      if (!quiz.title.trim() || !quiz.course_id) throw new Error('Title and course required');
+      if (!quiz.title.trim()) throw new Error('Title is required');
       const quizCount = await supabase.from('quizzes').select('id', { count: 'exact', head: true });
       const quizPayload: any = {
-        title: quiz.title, course_id: quiz.course_id, description: quiz.description,
+        title: quiz.title, course_id: quiz.course_id || null, description: quiz.description,
         pass_percentage: quiz.pass_percentage, max_attempts: quiz.max_attempts,
         time_limit_minutes: quiz.time_limit_minutes, is_published: quiz.is_published,
         status: quiz.status, timer_mode: quiz.timer_mode,
@@ -225,9 +225,12 @@ const QuizBuilder = ({ quizId, onBack }: Props) => {
         </div>
         <div>
           <Label className="text-xs">Course</Label>
-          <Select value={quiz.course_id} onValueChange={v => setQuiz(f => ({ ...f, course_id: v }))}>
+          <Select value={quiz.course_id || '_independent'} onValueChange={v => setQuiz(f => ({ ...f, course_id: v === '_independent' ? '' : v }))}>
             <SelectTrigger className="h-9"><SelectValue placeholder="Select course" /></SelectTrigger>
-            <SelectContent>{courses.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}</SelectContent>
+            <SelectContent>
+              <SelectItem value="_independent">Independent (No Course)</SelectItem>
+              {courses.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}
+            </SelectContent>
           </Select>
         </div>
         <div>

@@ -136,7 +136,7 @@ const QuizDashboard = ({ onCreateNew, onEdit, onResults }: Props) => {
                     <div className="min-w-0 flex-1">
                       <p className="text-[10px] font-mono text-muted-foreground">{quiz.quiz_number || 'QUIZ-???'}</p>
                       <h3 className="font-heading font-semibold text-sm truncate mt-0.5">{quiz.title}</h3>
-                      <p className="text-xs text-muted-foreground truncate">{quiz.courses?.title || 'No course'}</p>
+                      <p className="text-xs text-muted-foreground truncate">{quiz.courses?.title || <Badge variant="outline" className="text-[10px]">Independent</Badge>}</p>
                     </div>
                     <Badge className={`text-[10px] px-1.5 py-0.5 capitalize shrink-0 ${statusColor(quiz.status || 'draft')}`}>
                       {quiz.status || 'draft'}

@@ -99,8 +99,8 @@ const AssignmentTab = () => {
   };
 
   const handleSave = () => {
-    if (!form.title.trim() || !form.course_id) return toast.error('Title and course required');
-    const payload: any = { title: form.title, course_id: form.course_id, description: form.description, instructions: form.instructions, max_score: parseInt(form.max_score) || 100, due_days: parseInt(form.due_days) || 7, is_published: form.is_published };
+    if (!form.title.trim()) return toast.error('Title is required');
+    const payload: any = { title: form.title, course_id: form.course_id || null, description: form.description, instructions: form.instructions, max_score: parseInt(form.max_score) || 100, due_days: parseInt(form.due_days) || 7, is_published: form.is_published };
     if (editDialog.assignment) payload.id = editDialog.assignment.id;
     saveAssignment.mutate(payload);
   };
@@ -160,7 +160,7 @@ const AssignmentTab = () => {
                 ) : assignments.map((a: any) => (
                   <TableRow key={a.id}>
                     <TableCell className="font-medium text-sm">{a.title}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground truncate max-w-[150px]">{a.courses?.title || '—'}</TableCell>
+                    <TableCell className="text-sm text-muted-foreground truncate max-w-[150px]">{a.courses?.title || <Badge variant="outline" className="text-[10px]">Independent</Badge>}</TableCell>
                     <TableCell className="text-sm">{a.max_score}</TableCell>
                     <TableCell className="text-sm">{a.due_days}d</TableCell>
                     <TableCell>
@@ -231,9 +231,12 @@ const AssignmentTab = () => {
           <div className="space-y-3">
             <div>
               <Label className="text-xs">Course</Label>
-              <Select value={form.course_id} onValueChange={v => setForm(f => ({ ...f, course_id: v }))}>
+              <Select value={form.course_id || '_independent'} onValueChange={v => setForm(f => ({ ...f, course_id: v === '_independent' ? '' : v }))}>
                 <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                <SelectContent>{courses.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}</SelectContent>
+                <SelectContent>
+                  <SelectItem value="_independent">Independent (No Course)</SelectItem>
+                  {courses.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}
+                </SelectContent>
               </Select>
             </div>
             <div>
