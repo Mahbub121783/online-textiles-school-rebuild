@@ -5,8 +5,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, Plus, Pencil, BarChart3, Settings, Clock, Users, HelpCircle } from 'lucide-react';
+import { Search, Plus, Pencil, BarChart3, Clock, Users, HelpCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
+
+const PAGE_SIZE = 24;
 
 interface Props {
   onCreateNew: () => void;
@@ -18,6 +20,7 @@ const QuizDashboard = ({ onCreateNew, onEdit, onResults }: Props) => {
   const [search, setSearch] = useState('');
   const [courseFilter, setCourseFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [page, setPage] = useState(0);
 
   const { data: courses = [] } = useQuery({
     queryKey: ['quiz-mgmt-courses'],
@@ -27,17 +30,27 @@ const QuizDashboard = ({ onCreateNew, onEdit, onResults }: Props) => {
     },
   });
 
-  const { data: quizzes = [], isLoading } = useQuery({
-    queryKey: ['admin-quizzes', courseFilter, search, statusFilter],
+  const { data: quizResult, isLoading } = useQuery({
+    queryKey: ['admin-quizzes', courseFilter, search, statusFilter, page],
     queryFn: async () => {
-      let q = supabase.from('quizzes').select('*, courses!quizzes_course_id_fkey(title)').order('created_at', { ascending: false });
+      const from = page * PAGE_SIZE;
+      const to = from + PAGE_SIZE - 1;
+      let q = supabase
+        .from('quizzes')
+        .select('*, courses!quizzes_course_id_fkey(title)', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .range(from, to);
       if (courseFilter !== 'all') q = q.eq('course_id', courseFilter);
       if (statusFilter !== 'all') q = q.eq('status', statusFilter);
       if (search) q = q.ilike('title', `%${search}%`);
-      const { data } = await q;
-      return data ?? [];
+      const { data, count } = await q;
+      return { quizzes: data ?? [], total: count ?? 0 };
     },
   });
+
+  const quizzes = quizResult?.quizzes ?? [];
+  const totalCount = quizResult?.total ?? 0;
+  const totalPages = Math.ceil(totalCount / PAGE_SIZE);
 
   const { data: questionCounts = {} } = useQuery({
     queryKey: ['quiz-question-counts'],
@@ -65,22 +78,27 @@ const QuizDashboard = ({ onCreateNew, onEdit, onResults }: Props) => {
     return 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400';
   };
 
+  // Reset page when filters change
+  const handleSearch = (val: string) => { setSearch(val); setPage(0); };
+  const handleCourseFilter = (val: string) => { setCourseFilter(val); setPage(0); };
+  const handleStatusFilter = (val: string) => { setStatusFilter(val); setPage(0); };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
         <div className="flex flex-col sm:flex-row gap-3 flex-1 w-full">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input placeholder="Search quizzes..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9 h-9" />
+            <Input placeholder="Search quizzes..." value={search} onChange={e => handleSearch(e.target.value)} className="pl-9 h-9" />
           </div>
-          <Select value={courseFilter} onValueChange={setCourseFilter}>
+          <Select value={courseFilter} onValueChange={handleCourseFilter}>
             <SelectTrigger className="w-44 h-9"><SelectValue placeholder="All Courses" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Courses</SelectItem>
               {courses.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <Select value={statusFilter} onValueChange={handleStatusFilter}>
             <SelectTrigger className="w-32 h-9"><SelectValue placeholder="Status" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Status</SelectItem>
@@ -95,6 +113,12 @@ const QuizDashboard = ({ onCreateNew, onEdit, onResults }: Props) => {
         </Button>
       </div>
 
+      {/* Count badge */}
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Badge variant="secondary" className="text-xs">{totalCount} quizzes</Badge>
+        {totalPages > 1 && <span>Page {page + 1} of {totalPages}</span>}
+      </div>
+
       {isLoading ? (
         <div className="text-center py-12 text-muted-foreground">Loading quizzes...</div>
       ) : quizzes.length === 0 ? (
@@ -103,39 +127,78 @@ const QuizDashboard = ({ onCreateNew, onEdit, onResults }: Props) => {
           <p>No quizzes found. Create your first quiz!</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {quizzes.map((quiz: any) => (
-            <Card key={quiz.id} className="hover:shadow-md transition-shadow group">
-              <CardContent className="p-4 space-y-3">
-                <div className="flex items-start justify-between">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[10px] font-mono text-muted-foreground">{quiz.quiz_number || 'QUIZ-???'}</p>
-                    <h3 className="font-heading font-semibold text-sm truncate mt-0.5">{quiz.title}</h3>
-                    <p className="text-xs text-muted-foreground truncate">{quiz.courses?.title || 'No course'}</p>
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {quizzes.map((quiz: any) => (
+              <Card key={quiz.id} className="hover:shadow-md transition-shadow group">
+                <CardContent className="p-4 space-y-3">
+                  <div className="flex items-start justify-between">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[10px] font-mono text-muted-foreground">{quiz.quiz_number || 'QUIZ-???'}</p>
+                      <h3 className="font-heading font-semibold text-sm truncate mt-0.5">{quiz.title}</h3>
+                      <p className="text-xs text-muted-foreground truncate">{quiz.courses?.title || 'No course'}</p>
+                    </div>
+                    <Badge className={`text-[10px] px-1.5 py-0.5 capitalize shrink-0 ${statusColor(quiz.status || 'draft')}`}>
+                      {quiz.status || 'draft'}
+                    </Badge>
                   </div>
-                  <Badge className={`text-[10px] px-1.5 py-0.5 capitalize shrink-0 ${statusColor(quiz.status || 'draft')}`}>
-                    {quiz.status || 'draft'}
-                  </Badge>
-                </div>
 
-                <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1"><HelpCircle className="h-3 w-3" />{questionCounts[quiz.id] || 0} Qs</span>
-                  <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{quiz.time_limit_minutes ? `${quiz.time_limit_minutes}m` : '∞'}</span>
-                  <span className="flex items-center gap-1"><Users className="h-3 w-3" />{attemptCounts[quiz.id] || 0}</span>
-                </div>
+                  <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1"><HelpCircle className="h-3 w-3" />{questionCounts[quiz.id] || 0} Qs</span>
+                    <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{quiz.time_limit_minutes ? `${quiz.time_limit_minutes}m` : '∞'}</span>
+                    <span className="flex items-center gap-1"><Users className="h-3 w-3" />{attemptCounts[quiz.id] || 0}</span>
+                  </div>
 
-                <div className="flex items-center gap-1 pt-1 border-t opacity-0 group-hover:opacity-100 transition-opacity">
-                  <Button variant="ghost" size="sm" className="h-7 text-xs gap-1" onClick={() => onEdit(quiz.id)}>
-                    <Pencil className="h-3 w-3" /> Edit
-                  </Button>
-                  <Button variant="ghost" size="sm" className="h-7 text-xs gap-1" onClick={() => onResults(quiz.id)}>
-                    <BarChart3 className="h-3 w-3" /> Results
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                  <div className="flex items-center gap-1 pt-1 border-t opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Button variant="ghost" size="sm" className="h-7 text-xs gap-1" onClick={() => onEdit(quiz.id)}>
+                      <Pencil className="h-3 w-3" /> Edit
+                    </Button>
+                    <Button variant="ghost" size="sm" className="h-7 text-xs gap-1" onClick={() => onResults(quiz.id)}>
+                      <BarChart3 className="h-3 w-3" /> Results
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
+          {/* Pagination Controls */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-center gap-2 pt-4">
+              <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(p => p - 1)} className="gap-1">
+                <ChevronLeft className="h-4 w-4" /> Previous
+              </Button>
+              <div className="flex items-center gap-1">
+                {Array.from({ length: Math.min(totalPages, 7) }, (_, i) => {
+                  let pageNum: number;
+                  if (totalPages <= 7) {
+                    pageNum = i;
+                  } else if (page < 3) {
+                    pageNum = i;
+                  } else if (page > totalPages - 4) {
+                    pageNum = totalPages - 7 + i;
+                  } else {
+                    pageNum = page - 3 + i;
+                  }
+                  return (
+                    <Button
+                      key={pageNum}
+                      variant={pageNum === page ? 'default' : 'ghost'}
+                      size="sm"
+                      className="h-8 w-8 p-0 text-xs"
+                      onClick={() => setPage(pageNum)}
+                    >
+                      {pageNum + 1}
+                    </Button>
+                  );
+                })}
+              </div>
+              <Button variant="outline" size="sm" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)} className="gap-1">
+                Next <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
