@@ -1720,6 +1720,8 @@ export type Database = {
           avatar_url: string | null
           batch: string | null
           blood_group: string | null
+          business_type: string | null
+          company_name: string | null
           country: string | null
           created_at: string | null
           current_job: string | null
@@ -1735,6 +1737,7 @@ export type Database = {
           longitude: number | null
           occupation: string | null
           phone: string | null
+          professional_role: string | null
           referral_code: string | null
           referred_by: string | null
           roll_id: string | null
@@ -1747,6 +1750,8 @@ export type Database = {
           avatar_url?: string | null
           batch?: string | null
           blood_group?: string | null
+          business_type?: string | null
+          company_name?: string | null
           country?: string | null
           created_at?: string | null
           current_job?: string | null
@@ -1762,6 +1767,7 @@ export type Database = {
           longitude?: number | null
           occupation?: string | null
           phone?: string | null
+          professional_role?: string | null
           referral_code?: string | null
           referred_by?: string | null
           roll_id?: string | null
@@ -1774,6 +1780,8 @@ export type Database = {
           avatar_url?: string | null
           batch?: string | null
           blood_group?: string | null
+          business_type?: string | null
+          company_name?: string | null
           country?: string | null
           created_at?: string | null
           current_job?: string | null
@@ -1789,6 +1797,7 @@ export type Database = {
           longitude?: number | null
           occupation?: string | null
           phone?: string | null
+          professional_role?: string | null
           referral_code?: string | null
           referred_by?: string | null
           roll_id?: string | null
