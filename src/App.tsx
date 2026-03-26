@@ -29,6 +29,7 @@ const AssignmentsPage = lazy(() => import("./pages/dashboard/AssignmentsPage"));
 const CertificatesPage = lazy(() => import("./pages/dashboard/CertificatesPage"));
 const ReferralsPage = lazy(() => import("./pages/dashboard/ReferralsPage"));
 const InvoicesPage = lazy(() => import("./pages/dashboard/InvoicesPage"));
+const OrdersPage = lazy(() => import("./pages/dashboard/OrdersPage"));
 const NotificationsPage = lazy(() => import("./pages/dashboard/NotificationsPage"));
 const InstructorLayout = lazy(() => import("./pages/instructor/InstructorLayout"));
 const InstructorDashboard = lazy(() => import("./pages/instructor/InstructorDashboard"));
@@ -59,6 +60,7 @@ const AdminMenus = lazy(() => import("./pages/admin/AdminMenus"));
 const AdminAppearance = lazy(() => import("./pages/admin/AdminAppearance"));
 const AdminCertificates = lazy(() => import("./pages/admin/AdminCertificates"));
 const AdminSetup = lazy(() => import("./pages/admin/AdminSetup"));
+const AdminOrders = lazy(() => import("./pages/admin/AdminOrders"));
 const AdminPayment = lazy(() => import("./pages/admin/AdminPayment"));
 const AdminEbooks = lazy(() => import("./pages/admin/AdminEbooks"));
 const PageEditor = lazy(() => import("./pages/admin/PageEditor"));
@@ -111,6 +113,7 @@ const App = () => (
                 {/* Student Dashboard */}
                 <Route path="/dashboard" element={<DashboardLayout />}>
                   <Route index element={<DashboardOverview />} />
+                  <Route path="orders" element={<OrdersPage />} />
                   <Route path="courses" element={<MyCourses />} />
                   <Route path="ebooks" element={<MyEbooks />} />
                   <Route path="quizzes" element={<QuizzesPage />} />
@@ -153,6 +156,7 @@ const App = () => (
                   <Route path="setup/:tab" element={<AdminSetup />} />
                   <Route path="payment" element={<AdminPayment />} />
                   <Route path="payment/:tab" element={<AdminPayment />} />
+                  <Route path="orders" element={<AdminOrders />} />
                   <Route path="ebooks" element={<AdminEbooks />} />
                   <Route path="coupons" element={<AdminCoupons />} />
                   <Route path="wallets" element={<AdminWallets />} />

@@ -1,4 +1,4 @@
-import { BookOpen, LayoutDashboard, Library, Wallet, Settings, LogOut, FileQuestion, ClipboardList, Award, Users, FileText, Bell } from 'lucide-react';
+import { BookOpen, LayoutDashboard, Library, Wallet, Settings, LogOut, FileQuestion, ClipboardList, Award, Users, FileText, Bell, ShoppingCart } from 'lucide-react';
 import ProfileCompletenessWidget from '@/components/ProfileCompletenessWidget';
 import { NavLink } from '@/components/NavLink';
 import { useLocation } from 'react-router-dom';
@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 
 const navItems = [
   { title: 'Overview', url: '/dashboard', icon: LayoutDashboard },
+  { title: 'My Orders', url: '/dashboard/orders', icon: ShoppingCart },
   { title: 'My Courses', url: '/dashboard/courses', icon: BookOpen },
   { title: 'My eBooks', url: '/dashboard/ebooks', icon: Library },
   { title: 'Quizzes', url: '/dashboard/quizzes', icon: FileQuestion },
