@@ -230,9 +230,9 @@ const Checkout = () => {
         billing_district: formData.district,
         payment_method: effectiveMethod,
         payment_status: 'pending',
+      });
       if (invoiceError) {
         console.error('Invoice creation failed:', invoiceError);
-        // Don't throw — order and items are already saved, invoice is secondary
       }
 
       // Record coupon usage
