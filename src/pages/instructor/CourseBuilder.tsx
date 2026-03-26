@@ -45,6 +45,14 @@ const CourseBuilder = () => {
     },
   });
 
+  const { data: certTemplates = [] } = useQuery({
+    queryKey: ['cert-templates-for-builder'],
+    queryFn: async () => {
+      const { data } = await supabase.from('certificate_templates').select('id, name, background_url, download_rule, min_score_pct').order('name');
+      return data ?? [];
+    },
+  });
+
   const { data: course } = useQuery({
     queryKey: ['instructor-course', courseId],
     enabled: !isNew,
