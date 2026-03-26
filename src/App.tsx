@@ -159,7 +159,7 @@ const App = () => (
                   <Route path="media" element={<AdminMedia />} />
                   <Route path="menus" element={<AdminMenus />} />
                   <Route path="appearance" element={<AdminAppearance />} />
-                  {/* Certificates moved to Courses sub-tab */}
+                  <Route path="certificates" element={<AdminCertificates />} />
                   <Route path="hero-slides" element={<AdminHeroSlides />} />
                   <Route path="settings" element={<AdminSettings />} />
                   <Route path="notifications" element={<NotificationsPage />} />
