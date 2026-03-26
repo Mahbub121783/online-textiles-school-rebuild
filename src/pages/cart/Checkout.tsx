@@ -260,7 +260,7 @@ const Checkout = () => {
       }
 
       // Send Money / Manual / Bank payment -- order stays pending for admin verification
-      if ((isSendMoneyMethod || paymentMethod === 'manual' || paymentMethod === 'bank') && total > 0) {
+      if ((isManualPayment || paymentMethod === 'bank') && total > 0) {
         clearCart();
         toast.success('Order placed! Your payment will be verified by admin.');
         navigate('/dashboard');
