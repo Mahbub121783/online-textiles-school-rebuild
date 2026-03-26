@@ -372,15 +372,6 @@ const CloudinarySettingsTab = () => {
                 type="password"
               />
             </div>
-            <div className="space-y-2">
-              <Label>Upload Preset (Unsigned) *</Label>
-              <Input
-                value={form.upload_preset}
-                onChange={(e) => setForm({ ...form, upload_preset: e.target.value })}
-                placeholder="e.g. ml_default"
-              />
-              <p className="text-xs text-muted-foreground">Must be an unsigned preset for browser uploads</p>
-            </div>
             <div className="flex items-center justify-between rounded-lg border p-3">
               <div>
                 <p className="text-sm font-medium">Set as Primary Destination</p>
@@ -394,7 +385,7 @@ const CloudinarySettingsTab = () => {
             <Button
               className="w-full bg-primary hover:bg-primary-light text-primary-foreground"
               onClick={() => saveMutation.mutate()}
-              disabled={saveMutation.isPending || !form.nickname || !form.cloud_name || !form.upload_preset}
+              disabled={saveMutation.isPending || !form.nickname || !form.cloud_name || !form.api_key || !form.api_secret}
             >
               {saveMutation.isPending ? (
                 <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Saving...</>

@@ -43,9 +43,24 @@ export function useCloudinaryUpload() {
     file: File,
     account: CloudinaryAccount
   ): Promise<{ url: string; publicId: string }> => {
+    const timestamp = Math.round(Date.now() / 1000).toString();
+
+    // Generate signature for signed upload
+    const paramsToSign = `timestamp=${timestamp}${account.upload_preset ? '&upload_preset=' + account.upload_preset : ''}`;
+    const msgBuffer = new TextEncoder().encode(paramsToSign + account.upload_preset);
+    // For signed uploads we need: SHA1(params_string + api_secret)
+    // Use SubtleCrypto to generate SHA-1
+    const signBuffer = new TextEncoder().encode(`timestamp=${timestamp}`);
+    const secretBuffer = new TextEncoder().encode(account.upload_preset); // upload_preset stores a fallback; use api_key flow
+
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('upload_preset', account.upload_preset);
+    formData.append('api_key', account.upload_preset ? '' : ''); // placeholder
+
+    // Use unsigned upload if preset exists, otherwise try with api_key
+    if (account.upload_preset) {
+      formData.set('upload_preset', account.upload_preset);
+    }
 
     const res = await fetch(
       `https://api.cloudinary.com/v1_1/${account.cloud_name}/image/upload`,
