@@ -98,6 +98,77 @@ const LessonPlayer = () => {
   const resources: { name: string; url: string; type: string }[] = Array.isArray(currentLesson?.resources) ? currentLesson.resources : [];
   const isDripped = currentLesson?.scheduled_unlock_at && new Date(currentLesson.scheduled_unlock_at) > new Date();
 
+  // Q&A discussions
+  const [qaText, setQaText] = useState('');
+  const [replyTo, setReplyTo] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState('');
+  const queryClient = useQueryClient();
+
+  const { data: discussions = [] } = useQuery({
+    queryKey: ['lesson-discussions', course?.id, lessonId],
+    enabled: !!course?.id && !!lessonId,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('discussions')
+        .select('*, user_profiles:user_id(full_name, avatar_url)')
+        .eq('course_id', course!.id)
+        .eq('lesson_id', lessonId!)
+        .is('parent_id', null)
+        .order('created_at', { ascending: false });
+      // Fetch replies for each
+      if (!data?.length) return [];
+      const ids = data.map(d => d.id);
+      const { data: replies } = await supabase
+        .from('discussions')
+        .select('*, user_profiles:user_id(full_name, avatar_url)')
+        .in('parent_id', ids)
+        .order('created_at');
+      const replyMap = new Map<string, any[]>();
+      (replies ?? []).forEach((r: any) => {
+        const arr = replyMap.get(r.parent_id) || [];
+        arr.push(r);
+        replyMap.set(r.parent_id, arr);
+      });
+      return data.map(d => ({ ...d, replies: replyMap.get(d.id) || [] }));
+    },
+  });
+
+  const postDiscussion = useMutation({
+    mutationFn: async ({ content, parentId }: { content: string; parentId?: string }) => {
+      const { error } = await supabase.from('discussions').insert({
+        course_id: course!.id,
+        lesson_id: lessonId!,
+        user_id: user!.id,
+        content,
+        parent_id: parentId || null,
+      });
+      if (error) throw error;
+
+      // If replying as instructor, notify the original poster
+      if (parentId) {
+        const parent = discussions.find((d: any) => d.id === parentId);
+        if (parent && parent.user_id !== user!.id) {
+          await createNotification({
+            userId: parent.user_id,
+            type: 'qa_answered',
+            title: 'Your question was answered',
+            message: `Your question in "${currentLesson?.title}" received a reply.`,
+            link: `/learn/${courseSlug}/${lessonId}`,
+          });
+          // Mark parent as answered
+          await supabase.from('discussions').update({ is_answered: true }).eq('id', parentId);
+        }
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['lesson-discussions'] });
+      setQaText('');
+      setReplyText('');
+      setReplyTo(null);
+      toast({ title: 'Posted!' });
+    },
+  });
+
   const getEmbedUrl = (lesson: any) => {
     if (!lesson?.video_url) return null;
     const url = lesson.video_url;
