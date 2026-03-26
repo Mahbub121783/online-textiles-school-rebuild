@@ -30,9 +30,9 @@ const WalletPage = () => {
 
   // Fetch active payment gateways for top-up instructions
   const { data: gateways = [] } = useQuery({
-    queryKey: ['payment-gateways-active'],
+    queryKey: ['payment-gateways-all'],
     queryFn: async () => {
-      const { data } = await supabase.from('payment_gateways' as any).select('*').eq('is_active', true);
+      const { data } = await supabase.from('payment_gateways').select('id, gateway_name, display_name, is_active, credentials');
       return (data || []) as any[];
     },
   });
