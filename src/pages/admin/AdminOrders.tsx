@@ -119,6 +119,17 @@ const AdminOrders = () => {
         }, { onConflict: 'user_id,course_id' } as any);
       }
 
+      // Grant ebook access for ebook items
+      const ebookItems = (order.order_items || []).filter((i: any) => i.item_type === 'ebook');
+      for (const item of ebookItems) {
+        await supabase.from('ebook_access_tokens').insert({
+          user_id: order.user_id,
+          ebook_id: item.item_id,
+          token: crypto.randomUUID(),
+          expires_at: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+        } as any);
+      }
+
       // Credit instructor revenue
       for (const item of courseItems) {
         const course = courses.find((c: any) => c.id === item.item_id);

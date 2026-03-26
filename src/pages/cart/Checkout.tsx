@@ -210,8 +210,6 @@ const Checkout = () => {
       }));
       const { error: itemsError } = await supabase.from('order_items').insert(orderItems);
       if (itemsError) {
-        // Rollback: delete the order
-        await supabase.from('orders').delete().eq('id', orderId);
         throw new Error(`Failed to save order items: ${itemsError.message}`);
       }
 
