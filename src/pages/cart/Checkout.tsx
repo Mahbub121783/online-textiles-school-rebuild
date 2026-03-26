@@ -36,7 +36,11 @@ const Checkout = () => {
   const { data: activeGateways = [] } = useQuery({
     queryKey: ['active-payment-gateways'],
     queryFn: async () => {
-      const { data } = await supabase.from('payment_gateways' as any).select('*').eq('is_active', true);
+      const { data, error } = await supabase
+        .from('payment_gateways')
+        .select('id, gateway_name, display_name, is_active, credentials')
+        .eq('is_active', true);
+      if (error) console.error('Gateway fetch error:', error);
       return (data || []) as any[];
     },
   });
