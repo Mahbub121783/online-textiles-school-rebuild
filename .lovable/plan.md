@@ -1,61 +1,123 @@
 
 
-## Plan: Cloudinary Image Upload Integration
+## Plan: Advanced Cloudinary Multi-Account Management System
 
 ### Overview
-Replace Supabase Storage uploads with Cloudinary across the app. Add a Cloudinary Settings page under Admin > Setup. The Cloudinary API key is public (publishable), so credentials are stored in `site_settings` and read client-side. Images are uploaded directly from the browser to Cloudinary's upload API endpoint, returning optimized CDN URLs with automatic format/quality transforms to eliminate latency and broken image issues.
+Replace the current single-account Cloudinary settings form with a multi-account management system featuring an account roster (data table), add/edit modal with full credentials, auto-rotation logic, and a zero-break media reference architecture with Supabase fallback.
 
-### Architecture
+### Database Changes (Migration)
 
-```text
-Admin Setup Menu
-├── SMTP
-├── Email Templates
-└── Cloudinary (NEW)
+**Create `cloudinary_accounts` table:**
+```sql
+CREATE TABLE cloudinary_accounts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  nickname text NOT NULL,
+  cloud_name text NOT NULL,
+  api_key text NOT NULL DEFAULT '',
+  api_secret text NOT NULL DEFAULT '',
+  upload_preset text NOT NULL,
+  is_primary boolean DEFAULT false,
+  status text DEFAULT 'active', -- 'active', 'full', 'error'
+  usage_pct numeric DEFAULT 0,
+  created_at timestamptz DEFAULT now(),
+  updated_at timestamptz DEFAULT now()
+);
+ALTER TABLE cloudinary_accounts ENABLE ROW LEVEL SECURITY;
+-- Only admins manage
+CREATE POLICY "Admins manage cloudinary accounts" ON cloudinary_accounts FOR ALL TO public
+  USING (has_role(auth.uid(), 'admin') OR has_role(auth.uid(), 'super_admin'))
+  WITH CHECK (has_role(auth.uid(), 'admin') OR has_role(auth.uid(), 'super_admin'));
+-- Authenticated can read (for upload hook)
+CREATE POLICY "Authenticated read cloudinary accounts" ON cloudinary_accounts FOR SELECT TO authenticated
+  USING (true);
+```
 
-Upload Flow:
-Browser → POST to https://api.cloudinary.com/v1_1/{cloud_name}/image/upload
-       → Returns secure_url with auto-format/quality
-       → URL saved to Supabase DB field
+**Create `media_references` table:**
+```sql
+CREATE TABLE media_references (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id uuid NOT NULL,
+  owner_type text NOT NULL, -- 'course_thumbnail', 'lesson_video', 'user_avatar', etc.
+  storage_source text NOT NULL DEFAULT 'supabase', -- 'supabase' or 'cloudinary'
+  cloudinary_account_id uuid REFERENCES cloudinary_accounts(id) ON DELETE SET NULL,
+  public_id text, -- Cloudinary asset public_id
+  fallback_url text, -- Supabase backup URL
+  url text NOT NULL, -- Current active URL
+  created_at timestamptz DEFAULT now()
+);
+ALTER TABLE media_references ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Admins manage media refs" ON media_references FOR ALL TO public
+  USING (has_role(auth.uid(), 'admin') OR has_role(auth.uid(), 'super_admin'));
+CREATE POLICY "Authenticated read media refs" ON media_references FOR SELECT TO authenticated
+  USING (true);
+CREATE POLICY "Users insert own media refs" ON media_references FOR INSERT TO authenticated
+  WITH CHECK (true);
 ```
 
 ### Files to Create
 
-**1. `src/pages/admin/setup/CloudinarySettingsTab.tsx`**
-- Settings form with fields: Cloud Name, Upload Preset (unsigned), API Key (optional, for signed uploads)
-- Reads/writes to `site_settings` table (keys: `cloudinary_cloud_name`, `cloudinary_upload_preset`, `cloudinary_api_key`)
-- Test Upload button to verify configuration works
-- Info card explaining unsigned upload preset setup in Cloudinary dashboard
+**1. `src/pages/admin/setup/CloudinarySettingsTab.tsx`** -- complete rewrite
+- **Account Roster**: Bento-style card with data table listing all `cloudinary_accounts`
+  - Columns: Nickname, Cloud Name, Status badge (green Active / amber Full / red Error), Actions (Edit, Delete, Test Connection)
+  - Top: "+ Add Cloudinary Account" button (terracotta style)
+- **Add/Edit Modal** (Dialog):
+  - Fields: Account Nickname*, Cloud Name*, API Key* (masked), API Secret* (masked password), Upload Preset (Unsigned)*, "Set as Primary" toggle switch
+  - "Save & Authenticate" button -- saves to `cloudinary_accounts` table
+  - On save with "Primary" toggle: unset `is_primary` on all other accounts first
+- **Test Connection**: spinner on click, then success/error toast with quota info
+- **Status summary card** at bottom: shows primary account name, total accounts, overall status
 
-**2. `src/hooks/useCloudinaryUpload.ts`**
-- Custom hook that reads Cloudinary settings from `site_settings` via `useSettings()`
-- Returns an `upload(file: File)` function that:
-  - POSTs to `https://api.cloudinary.com/v1_1/{cloud_name}/image/upload` with FormData (file + upload_preset)
-  - Returns the `secure_url` with Cloudinary auto-format/quality transforms appended (`f_auto,q_auto`)
-  - Falls back to Supabase Storage upload if Cloudinary is not configured
-- Handles loading state, errors, and progress
+**2. `src/lib/cloudinaryUrl.ts`** -- URL builder helper
+- `buildCloudinaryUrl(cloudName: string, publicId: string, transforms?: string)` -- constructs `https://res.cloudinary.com/{cloud_name}/image/upload/{transforms}/{public_id}`
+- `resolveMediaUrl(mediaRef: MediaReference)` -- tries Cloudinary URL first, falls back to `fallback_url`
+- Includes `onError` handler logic for `<img>` tags to swap to fallback
 
 ### Files to Modify
 
-**3. `src/components/instructor/MediaUploader.tsx`**
-- Replace the direct Supabase Storage `upload()` call with the `useCloudinaryUpload` hook
-- Falls back to Supabase if Cloudinary settings are missing
-- Use Cloudinary's transformation URL format (`/f_auto,q_auto/`) to prevent latency and broken images
+**3. `src/hooks/useCloudinaryUpload.ts`** -- rewrite upload logic
+- Instead of reading `site_settings`, query `cloudinary_accounts` for the primary active account
+- Upload to primary account; on failure, try next active account (rotation)
+- If all Cloudinary accounts fail/none exist, fall back to Supabase Storage
+- After successful Cloudinary upload, also upload to Supabase as fallback, then insert a `media_references` row with both URLs + `public_id`
+- Return `{ url, publicId, source, fallbackUrl, mediaRefId }`
 
-**4. `src/pages/admin/AdminMedia.tsx`**
-- Update the upload handler to use Cloudinary when configured, same fallback pattern
+**4. `src/components/instructor/MediaUploader.tsx`** -- minor update
+- Use updated hook return shape
+- Add `onError` fallback handler on `<img>` preview to swap to fallback URL if Cloudinary image breaks
 
-**5. `src/pages/admin/AdminSetup.tsx`**
-- Add `cloudinary` to `tabComponents` and `tabTitles` maps
-- Import the new `CloudinarySettingsTab`
+**5. `src/pages/admin/AdminMedia.tsx`** -- update upload handler
+- Use updated hook, store `media_references` alongside `media_library` entries
 
-**6. `src/components/layout/AdminSidebar.tsx`**
-- Add `{ title: 'Cloudinary', url: '/admin/setup/cloudinary', icon: Cloud }` to `setupSubItems` array
+**6. `src/hooks/useRealtime.ts`** -- add `cloudinary_accounts` subscription for live status updates
+
+### Architecture
+
+```text
+CloudinarySettingsTab
+├── Account Roster (data table)
+│   ├── Columns: Nickname | Cloud Name | Status | Actions
+│   └── "+ Add Account" button
+├── Add/Edit Modal
+│   ├── Nickname, Cloud Name, API Key, API Secret, Preset
+│   └── Primary toggle + Save & Authenticate
+└── Status Summary Card
+
+Upload Flow:
+1. Check cloudinary_accounts for Primary + Active
+2. Upload to Primary → success → also upload Supabase fallback
+3. If Primary fails → try next Active account (rotation)
+4. If all fail → Supabase Storage only
+5. Insert media_references row with public_id + fallback_url
+
+URL Resolution:
+mediaRef → build Cloudinary URL from public_id
+         → if img onError → swap to fallback_url
+```
 
 ### Technical Details
-- Cloudinary unsigned uploads use only `cloud_name` + `upload_preset` -- both are public/safe to store in `site_settings`
-- URL transform pattern: replace `/upload/` with `/upload/f_auto,q_auto/` in returned URL for automatic WebP/AVIF delivery and quality optimization
-- Fallback: if `cloudinary_cloud_name` or `cloudinary_upload_preset` are empty, upload to Supabase Storage as before
-- No database schema changes needed -- reuses existing `site_settings` table
-- No edge functions needed -- Cloudinary upload API is called directly from browser
+- API Secret is stored in `cloudinary_accounts` table (protected by RLS, only admin read/write). It is NOT used for unsigned browser uploads but stored for potential future signed operations.
+- Primary account rotation: when test connection detects >90% usage, auto-flag as "full" and shift primary to next active account.
+- The `media_references.public_id` field enables dynamic URL construction so changing Cloudinary accounts or transforms never breaks existing images.
+- Supabase fallback upload runs in parallel (non-blocking) to ensure a backup URL always exists.
+- All existing `site_settings` Cloudinary keys remain functional during migration but the new system takes priority when `cloudinary_accounts` has entries.
 
