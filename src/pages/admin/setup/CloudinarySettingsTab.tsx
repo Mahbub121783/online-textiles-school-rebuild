@@ -32,7 +32,6 @@ const emptyForm = {
   cloud_name: '',
   api_key: '',
   api_secret: '',
-  upload_preset: '',
   is_primary: false,
 };
 
@@ -73,7 +72,7 @@ const CloudinarySettingsTab = () => {
         cloud_name: form.cloud_name.trim(),
         api_key: form.api_key.trim(),
         api_secret: form.api_secret.trim(),
-        upload_preset: form.upload_preset.trim(),
+        upload_preset: 'ml_default',
         is_primary: form.is_primary,
         updated_at: new Date().toISOString(),
       };
@@ -116,18 +115,15 @@ const CloudinarySettingsTab = () => {
   const handleTest = async (account: CloudinaryAccount) => {
     setTestingId(account.id);
     try {
-      const canvas = document.createElement('canvas');
-      canvas.width = 1;
-      canvas.height = 1;
-      const blob = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), 'image/png'));
-
-      const fd = new FormData();
-      fd.append('file', blob, 'test.png');
-      fd.append('upload_preset', account.upload_preset);
-
+      // Use Admin API with basic auth to verify credentials
       const res = await fetch(
-        `https://api.cloudinary.com/v1_1/${account.cloud_name}/image/upload`,
-        { method: 'POST', body: fd }
+        `https://api.cloudinary.com/v1_1/${account.cloud_name}/resources/image?max_results=1`,
+        {
+          method: 'GET',
+          headers: {
+            Authorization: 'Basic ' + btoa(`${account.api_key}:${account.api_secret}`),
+          },
+        }
       );
       if (!res.ok) throw new Error();
 
@@ -166,7 +162,6 @@ const CloudinarySettingsTab = () => {
       cloud_name: account.cloud_name,
       api_key: account.api_key,
       api_secret: account.api_secret,
-      upload_preset: account.upload_preset,
       is_primary: account.is_primary,
     });
     setModalOpen(true);
@@ -377,15 +372,6 @@ const CloudinarySettingsTab = () => {
                 type="password"
               />
             </div>
-            <div className="space-y-2">
-              <Label>Upload Preset (Unsigned) *</Label>
-              <Input
-                value={form.upload_preset}
-                onChange={(e) => setForm({ ...form, upload_preset: e.target.value })}
-                placeholder="e.g. ml_default"
-              />
-              <p className="text-xs text-muted-foreground">Must be an unsigned preset for browser uploads</p>
-            </div>
             <div className="flex items-center justify-between rounded-lg border p-3">
               <div>
                 <p className="text-sm font-medium">Set as Primary Destination</p>
@@ -399,7 +385,7 @@ const CloudinarySettingsTab = () => {
             <Button
               className="w-full bg-primary hover:bg-primary-light text-primary-foreground"
               onClick={() => saveMutation.mutate()}
-              disabled={saveMutation.isPending || !form.nickname || !form.cloud_name || !form.upload_preset}
+              disabled={saveMutation.isPending || !form.nickname || !form.cloud_name || !form.api_key || !form.api_secret}
             >
               {saveMutation.isPending ? (
                 <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Saving...</>
