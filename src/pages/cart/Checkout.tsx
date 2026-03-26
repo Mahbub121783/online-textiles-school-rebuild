@@ -33,17 +33,18 @@ const Checkout = () => {
   const [submitting, setSubmitting] = useState(false);
 
   // Fetch active payment gateways
-  const { data: activeGateways = [] } = useQuery({
-    queryKey: ['active-payment-gateways'],
+  // Fetch ALL payment gateways (including inactive ones for send money info)
+  const { data: allGateways = [] } = useQuery({
+    queryKey: ['all-payment-gateways-checkout'],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('payment_gateways')
-        .select('id, gateway_name, display_name, is_active, credentials')
-        .eq('is_active', true);
+        .select('id, gateway_name, display_name, is_active, credentials');
       if (error) console.error('Gateway fetch error:', error);
       return (data || []) as any[];
     },
   });
+  const activeGateways = allGateways.filter((g: any) => g.is_active);
 
   if (!user) {
     return (
