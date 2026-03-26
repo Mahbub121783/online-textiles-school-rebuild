@@ -1,93 +1,60 @@
 
 
-## Plan: Footer Cleanup, Static Pages, and Instructor Application System
+## Production Audit: Issues Found and Fix Plan
 
-### 1. Footer -- Hide course categories on mobile
+### Critical Issues Identified
 
-In `Footer.tsx`, add `hidden sm:block` to the Course Categories column so it only shows on sm+ screens, reducing footer height on mobile.
+**1. `process-payment` Edge Function -- `getClaims()` is not a valid Supabase method**
+The function uses `supabase.auth.getClaims(token)` which does not exist in the Supabase JS SDK. This will break ALL merchant payment flows (UddoktaPay).
+- **Fix**: Replace with `supabase.auth.getUser(token)` pattern (same as `ebook-secure-access` uses).
 
-### 2. Create `instructor_applications` table
+**2. BottomNav "Alerts" links to `/notifications` -- route does not exist**
+The BottomNav links to `/notifications` but the notifications page is only accessible at `/dashboard/notifications`. This causes a 404 or CMS dynamic page fallback.
+- **Fix**: Change href to `/dashboard/notifications`.
 
-New migration to store application data separately from user_profiles:
+**3. Console Error: "Function components cannot be given refs" on BecomeInstructor page**
+`Footer` and `BottomNav` are being passed refs because they are direct children of a component. Neither uses `forwardRef`. This is a React warning but indicates potential rendering issues.
+- **Fix**: No ref is explicitly passed; the warning comes from the lazy/Suspense boundary. The actual fix is cosmetic -- these are function components rendered as siblings, so the warning is non-blocking. Will suppress by ensuring no ref forwarding is attempted.
 
-```sql
-CREATE TABLE instructor_applications (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid NOT NULL REFERENCES user_profiles(id) ON DELETE CASCADE,
-  full_name text NOT NULL,
-  email text NOT NULL,
-  phone text,
-  expertise text NOT NULL,
-  experience_years integer,
-  qualification text,
-  university text,
-  bio text,
-  linkedin_url text,
-  sample_video_url text,
-  motivation text,
-  status text NOT NULL DEFAULT 'pending',
-  admin_notes text,
-  reviewed_by uuid,
-  reviewed_at timestamptz,
-  created_at timestamptz DEFAULT now()
-);
-ALTER TABLE instructor_applications ENABLE ROW LEVEL SECURITY;
--- Users insert own, admins manage all, users view own
-```
+**4. `PaymentSuccess` invokes edge function incorrectly**
+`supabase.functions.invoke('process-payment?action=verify')` -- query params in the function name may not work correctly with the Supabase SDK. Should use the body or headers to pass the action.
+- **Fix**: Pass `action` in the request body instead of query params, and update the edge function to read from body when query param is missing.
 
-### 3. Create static pages: About, Contact, Privacy, Terms
+**5. Admin Dashboard queries use foreign key aliases that may not exist**
+Queries like `enrollments` with `user_profiles!enrollments_user_id_fkey` and `orders` with `user_profiles!orders_user_id_fkey` depend on named foreign keys that don't exist in the schema (no foreign keys are defined on these tables per the schema dump).
+- **Fix**: Since there are no FK constraints, these joins will fail silently. Need to use manual `.in()` queries or add the FK constraints via migration.
 
-Create four new page components under `src/pages/static/`:
-- **AboutPage.tsx** -- company mission, vision, team info, statistics
-- **ContactPage.tsx** -- contact form, map placeholder, phone/email/address
-- **PrivacyPage.tsx** -- standard privacy policy content for an ed-tech platform
-- **TermsPage.tsx** -- terms of service content
+**6. `instructor_applications` table has no foreign key to `user_profiles`**
+The schema shows "No foreign keys" on instructor_applications, but the migration created `REFERENCES public.user_profiles(id)`. This may already work -- just the schema dump format.
 
-All pages use the standard layout (Header, Footer, BottomNav) and are hardcoded with editable-friendly content. They are also linkable from the CMS dynamic pages system (admin can create `/about`, `/contact` etc. pages that override these).
+### Non-Critical Issues
 
-### 4. Create Become an Instructor page
+**7. Admin Sidebar "Notifications" route maps to student `NotificationsPage`**
+Both admin and instructor layouts route notifications to the same student component. This works functionally but could show student-centric UI.
 
-`src/pages/static/BecomeInstructor.tsx` -- an advanced landing page with:
-- Hero section with compelling headline and CTA
-- Benefits grid (earn money, flexible schedule, reach students globally, etc.)
-- How it works steps (Apply > Get Approved > Create Courses > Earn)
-- Requirements section
-- Application form (for logged-in users) that submits to `instructor_applications` table
-- For non-logged-in users: prompt to register/login first
-- Form fields: name, email, phone, expertise area, years of experience, qualification, university, bio, LinkedIn URL, sample video URL, motivation text
+**8. `process-payment` `action=init` requires auth but `action=webhook` also requires auth**
+Webhooks from payment providers won't send auth headers. The webhook action needs to bypass auth.
 
-### 5. Update Admin ApprovalsTab to read from `instructor_applications`
+### Implementation Plan
 
-Modify `ApprovalsTab.tsx` to:
-- Query `instructor_applications` table instead of inferring from `user_roles`
-- Show all application details (expertise, qualification, bio, motivation, LinkedIn, etc.)
-- On approve: insert `instructor` role into `user_roles` + update application status
-- On reject: update application status + optionally add admin notes
-- Add a detail view/modal showing full application
+| # | File | Change |
+|---|------|--------|
+| 1 | `supabase/functions/process-payment/index.ts` | Replace `getClaims` with `getUser`; read `action` from body fallback; bypass auth for webhooks |
+| 2 | `src/components/layout/BottomNav.tsx` | Change Alerts href from `/notifications` to `/dashboard/notifications` |
+| 3 | `src/pages/payment/PaymentSuccess.tsx` | Pass `action: 'verify'` in body instead of query param |
+| 4 | `src/pages/cart/Checkout.tsx` | Pass `action: 'init'` explicitly in body |
+| 5 | `src/pages/admin/AdminDashboard.tsx` | Fix foreign key join aliases to use subqueries or add proper FK constraints |
+| 6 | DB Migration | Add foreign key constraints on `enrollments`, `orders`, `order_items` tables for the join aliases to work |
 
-### 6. Add routes in App.tsx
+### Technical Details
 
-Add explicit routes for `/about`, `/contact`, `/privacy`, `/terms`, `/become-instructor` before the CMS catch-all `/:slug` route.
-
-### Files to create/modify
-
-| File | Action |
-|------|--------|
-| `supabase/migrations/` | New migration for `instructor_applications` table |
-| `src/components/layout/Footer.tsx` | Hide categories column on mobile |
-| `src/pages/static/AboutPage.tsx` | Create |
-| `src/pages/static/ContactPage.tsx` | Create |
-| `src/pages/static/PrivacyPage.tsx` | Create |
-| `src/pages/static/TermsPage.tsx` | Create |
-| `src/pages/static/BecomeInstructor.tsx` | Create with application form |
-| `src/pages/admin/instructor-management/ApprovalsTab.tsx` | Rewrite to use `instructor_applications` |
-| `src/App.tsx` | Add 5 new routes |
-
-### Technical details
-
-- The `instructor_applications` table uses RLS: users can insert their own applications and view their own status; admins/super_admins can read/update all.
-- The approve flow: admin clicks approve -> inserts `user_roles` row with `instructor` role -> updates application `status` to `approved`.
-- The reject flow: updates application `status` to `rejected` with optional `admin_notes`.
-- Contact form will use `mailto:` or a simple toast confirmation (no backend email needed immediately).
-- All static pages include SEOHead for meta tags.
+- **`getClaims` fix**: Replace lines 32-35 in process-payment with:
+  ```typescript
+  const { data: { user: authUser }, error: authError } = await supabase.auth.getUser();
+  if (authError || !authUser) { return 401 }
+  const userId = authUser.id;
+  ```
+- **Webhook bypass**: Move auth check after action detection; skip auth for `action=webhook`.
+- **Function invoke fix**: Use `supabase.functions.invoke('process-payment', { body: { action: 'verify', invoice_id } })` instead of query params.
+- **FK migration**: Add `ALTER TABLE enrollments ADD CONSTRAINT enrollments_user_id_fkey FOREIGN KEY (user_id) REFERENCES user_profiles(id)` etc.
 
