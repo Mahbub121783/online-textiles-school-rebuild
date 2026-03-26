@@ -181,7 +181,7 @@ const EbookReader = () => {
       setReadingMode((progress?.reading_mode as ReadingMode) || 'light');
       setFontSize(progress?.font_size || 16);
       setBrightness(progress?.brightness || 100);
-      setNotes((progress?.notes as NoteItem[]) || []);
+      setNotes((progress?.notes as unknown as NoteItem[]) || []);
 
       // Save total pages if first time
       if (!progress) {
