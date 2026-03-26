@@ -1,19 +1,16 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Mail, Lock, User, Phone, GraduationCap, Droplets } from 'lucide-react';
+import { Eye, EyeOff, Mail, Lock, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
-import { BLOOD_GROUPS, BD_DISTRICTS } from '@/lib/constants';
 import OTSLogo from '@/assets/OTS_LOGO.png';
 
 const Register = () => {
   const [formData, setFormData] = useState({
-    fullName: '', email: '', phone: '', password: '', confirmPassword: '',
-    referralCode: '', bloodGroup: '', university: '', district: '',
+    fullName: '', email: '', password: '', confirmPassword: '',
   });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -39,10 +36,6 @@ const Register = () => {
         emailRedirectTo: window.location.origin,
         data: {
           full_name: formData.fullName,
-          phone: formData.phone,
-          blood_group: formData.bloodGroup,
-          university: formData.university,
-          district: formData.district,
         },
       },
     });
@@ -57,7 +50,7 @@ const Register = () => {
 
   return (
     <div className="min-h-screen bg-secondary flex items-center justify-center p-4 py-8">
-      <div className="w-full max-w-lg bg-card border rounded-xl shadow-lg p-8">
+      <div className="w-full max-w-md bg-card border rounded-xl shadow-lg p-8">
         <div className="text-center mb-6">
           <Link to="/"><img src={OTSLogo} alt="OTS" className="h-14 w-14 mx-auto mb-3 object-contain" /></Link>
           <h1 className="font-heading text-2xl font-bold text-foreground">Create Your Account</h1>
@@ -65,20 +58,11 @@ const Register = () => {
         </div>
 
         <form onSubmit={handleRegister} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>Full Name *</Label>
-              <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Your full name" value={formData.fullName} onChange={(e) => update('fullName', e.target.value)} className="pl-10" required />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label>Phone *</Label>
-              <div className="relative">
-                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="+8801XXXXXXXXX" value={formData.phone} onChange={(e) => update('phone', e.target.value)} className="pl-10" required />
-              </div>
+          <div className="space-y-2">
+            <Label>Full Name *</Label>
+            <div className="relative">
+              <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input placeholder="Your full name" value={formData.fullName} onChange={(e) => update('fullName', e.target.value)} className="pl-10" required />
             </div>
           </div>
 
@@ -104,37 +88,6 @@ const Register = () => {
             <div className="space-y-2">
               <Label>Confirm Password *</Label>
               <Input type="password" placeholder="Repeat password" value={formData.confirmPassword} onChange={(e) => update('confirmPassword', e.target.value)} required />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>Blood Group</Label>
-              <Select onValueChange={(v) => update('bloodGroup', v)}>
-                <SelectTrigger><Droplets className="h-4 w-4 mr-2 text-muted-foreground" /><SelectValue placeholder="Select" /></SelectTrigger>
-                <SelectContent>{BLOOD_GROUPS.map((bg) => <SelectItem key={bg} value={bg}>{bg}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>University/Institution</Label>
-              <div className="relative">
-                <GraduationCap className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="e.g. BUTEX" value={formData.university} onChange={(e) => update('university', e.target.value)} className="pl-10" />
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>District</Label>
-              <Select onValueChange={(v) => update('district', v)}>
-                <SelectTrigger><SelectValue placeholder="Select district" /></SelectTrigger>
-                <SelectContent>{BD_DISTRICTS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Referral Code</Label>
-              <Input placeholder="Optional" value={formData.referralCode} onChange={(e) => update('referralCode', e.target.value)} />
             </div>
           </div>
 
