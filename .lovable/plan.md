@@ -1,93 +1,109 @@
 
 
-## Plan: Payment System Overhaul -- Date Filters, Send Money Options, Instructor Integration, Real Accounting
+## Plan: Advanced Adaptive Quiz Ecosystem
 
 ### Overview
-Four interconnected improvements: (1) date range filters + CSV export on Payment Dashboard, (2) bKash/Nagad/Rocket send-money (personal number) options alongside merchant, (3) connect instructor withdrawal requests to the Payment and Financials systems, (4) proper debit/credit accounting with revenue share auto-calculation on every completed order.
-
-### 1. Payment Dashboard -- Date Range Filters & CSV Export
-
-**File: `src/pages/admin/payment/PaymentDashboardTab.tsx`**
-- Add `startDate` and `endDate` state with date pickers (Popover + Calendar)
-- Filter orders query by `created_at` range when dates are set
-- Add "Export CSV" button that converts filtered orders to CSV and triggers browser download
-- Metric cards recalculate based on filtered date range
-- CSV columns: Order ID, Customer, Amount, Payment Method, Status, Date
-
-### 2. Payment Settings -- Send Money / Personal Number Options
-
-**File: `src/pages/admin/payment/PaymentSettingsTab.tsx`**
-- For bKash, Nagad, Rocket: add a second mode toggle "Merchant" vs "Send Money/Payment"
-- Send Money mode fields: just Phone Number + Account Type (Personal/Agent)
-- This mode is for manual payment where customers send money to a number
-- Store `payment_mode: 'merchant' | 'send_money'` in the credentials JSON
-- When send_money mode is active, show the number prominently in checkout
-
-**File: `src/pages/cart/Checkout.tsx`**
-- Query `payment_gateways` table to get active gateways
-- Dynamically render payment options based on what's enabled
-- For send_money gateways: show the number and instructions ("Send ৳X to 01XXXXXXXXX via bKash Send Money, then enter Transaction ID")
-- Add a Transaction ID input field for manual verification
-- Store `payment_method` as the actual gateway name (e.g., `bkash_send_money`)
-
-### 3. Instructor Withdrawal & Payment Integration
-
-**File: `src/pages/instructor/InstructorWallet.tsx`**
-- Replace the placeholder "Request Withdrawal" button with a real form
-- Dialog: Amount input (max = wallet balance), preferred method dropdown (bKash/Nagad/Rocket/Bank)
-- On submit: insert a `wallet_transactions` record with `type: 'withdrawal_request'`
-- Show pending withdrawal requests in a small table below
-
-**File: `src/pages/admin/instructor-management/FinancialsTab.tsx`**
-- Add "Approve" and "Reject" action buttons on each withdrawal queue row
-- Approve: calls `debit_wallet` RPC to deduct from instructor wallet, updates transaction type to `debit`, shows toast
-- Reject: updates transaction description to "Rejected: [reason]", removes from queue
-- Link "View in Payment Dashboard" to `/admin/payment/dashboard` with user filter pre-selected
-
-**File: `src/pages/admin/payment/PaymentDashboardTab.tsx`**
-- Add "Instructor Payouts" section showing instructor-specific wallet debits
-- When selecting an instructor in the user filter, show their: revenue share %, total earned, total withdrawn, pending withdrawals
-
-### 4. Real Accounting -- Revenue Share Auto-Calculation
-
-**File: `supabase/functions/process-payment/index.ts`** (update)
-- After marking order as completed and creating enrollments, calculate instructor revenue share:
-  - For each course item: get `revenue_share_pct` from course (or fallback to `global_instructor_share` from `site_settings`)
-  - Credit instructor wallet: `credit_wallet(instructor_id, item_price * share_pct / 100, "Revenue from order X")`
-  - This makes instructor earnings automatic on every completed payment
-
-**File: `src/pages/cart/Checkout.tsx`** (update wallet payment path)
-- After wallet payment completes, also calculate and credit instructor revenue share (same logic as edge function)
-- Use `supabase.rpc('credit_wallet', ...)` for each course instructor
-
-**File: `src/pages/admin/payment/PaymentDashboardTab.tsx`** (accounting summary)
-- Add a new "Financial Summary" card showing:
-  - Total Revenue (all completed orders)
-  - Platform Revenue (total - instructor shares)
-  - Instructor Payouts (total debits to instructors)
-  - Refunds Issued
-  - Net Platform Profit = Platform Revenue - Refunds
-- These calculations come from `orders` (completed) + `wallet_transactions` (credits/debits)
-
-### Files to Create
-None -- all changes are to existing files.
-
-### Files to Modify
-1. `src/pages/admin/payment/PaymentDashboardTab.tsx` -- date filters, CSV export, instructor payouts section, financial summary
-2. `src/pages/admin/payment/PaymentSettingsTab.tsx` -- send money mode for bKash/Nagad/Rocket
-3. `src/pages/cart/Checkout.tsx` -- dynamic gateway rendering, send money flow, instructor revenue share on wallet pay
-4. `src/pages/instructor/InstructorWallet.tsx` -- real withdrawal request form
-5. `src/pages/admin/instructor-management/FinancialsTab.tsx` -- approve/reject withdrawal actions
-6. `supabase/functions/process-payment/index.ts` -- auto-credit instructor revenue share on payment completion
+Replace the current basic `QuizManagementTab` with a comprehensive quiz management system featuring a card-based dashboard, a drag-and-drop quiz builder with advanced question types, session-based exam controls (anti-cheat, auto-submit), and a result justification board with Excel export.
 
 ### Database Changes
-None -- existing tables (`payment_gateways`, `wallet_transactions`, `wallets`, `orders`, `courses`) already support all needed fields. The `credentials` JSONB column in `payment_gateways` will store the new `payment_mode` and `phone_number` fields.
+
+**Alter `quiz_questions` table** -- add columns for new question types and negative marking:
+- `negative_marks numeric default 0` -- point deduction for wrong answers
+- `image_url text` -- per-question image attachment
+- `is_instruction boolean default false` -- marks non-graded instruction blocks
+- `sequence_items jsonb default '[]'` -- ordered items for sequence questions
+- `timer_seconds integer` -- per-question timer (null = use global)
+
+**Alter `quizzes` table** -- add advanced settings:
+- `timer_mode text default 'global'` -- 'global' or 'per_question'
+- `anti_cheat_enabled boolean default false` -- browser focus lock
+- `randomize_questions boolean default false`
+- `randomize_options boolean default false`
+- `lock_ip boolean default false`
+- `auto_submit_on_blur boolean default false`
+- `status text default 'draft'` -- 'draft', 'live', 'ended'
+- `quiz_number text` -- auto-generated QUIZ-XXX ID
+
+**Alter `quiz_attempts` table** -- add justification fields:
+- `admin_feedback text` -- admin justification per submission
+- `manual_overrides jsonb default '{}'` -- per-question score overrides
+- `time_spent_seconds integer`
+- `ip_address text`
+
+### Files to Create
+
+**1. `src/pages/admin/course-management/QuizDashboard.tsx`**
+- Card-based grid layout (matching reference image-10)
+- Each quiz card shows: QUIZ-XXX ID, title, category (from course), status badge (Draft/Live/Ended), question count, duration, submission count
+- Search bar + category filter chips
+- "Create New Quiz" button opens the builder
+- Quick action icons: Edit, View Live, Analytics, Settings
+
+**2. `src/pages/admin/course-management/QuizBuilder.tsx`**
+- Full workspace layout with left sidebar (question list), center (question editor/preview), right panel (element library + settings)
+- Draggable question types from Element Library:
+  - Multiple Choice (2-6 options)
+  - True/False
+  - Checkboxes (multi-select)
+  - Short Answer
+  - Instruction Block (non-graded)
+  - Sequence/Drag-and-Drop (reorder items)
+- Per-question properties: image upload, correct answer, negative marking toggle with configurable deduction (-0.25, -0.50, -1, custom)
+- Question list panel with drag-to-reorder (using existing GripVertical pattern)
+- Desktop/Mobile preview toggle
+- Quiz Settings panel (right side): Timer Control (global vs per-question), Session Cache settings, Anti-Cheat toggles
+- Save & Publish actions
+
+**3. `src/pages/admin/course-management/QuizResultsBoard.tsx`**
+- Submission list table: Student Name, Time Spent, Auto-Score, Status
+- "Justify" view: click a student to see their full paper with each answer
+- Manual Override: admin can change score for Short Answer questions
+- Feedback Loop: text box per submission for "Admin Justification"
+- Export to Excel button (CSV download matching existing pattern)
+- Filter by quiz, date range
+
+### Files to Modify
+
+**4. `src/pages/admin/course-management/QuizManagementTab.tsx`** -- completely rewrite
+- Replace table view with the QuizDashboard component
+- Route sub-views: dashboard (default), builder (create/edit), results
+
+**5. `src/pages/quiz/QuizPlayer.tsx`** -- enhance with new features
+- Support new question types: checkboxes, sequence (drag-to-reorder), instruction blocks
+- Per-question timer display when timer_mode is 'per_question'
+- Session Cache: auto-save answers to localStorage, auto-submit on tab blur/close (visibilitychange event)
+- Anti-Cheat: detect tab switches (document.hidden), warn on first, auto-submit on second
+- Support negative marking in score calculation
+- Support image display per question
+- Randomize questions/options when quiz settings enable it
+
+**6. `src/hooks/useRealtime.ts`** -- add quiz table subscriptions to admin channel
+
+### Architecture
+
+```text
+QuizManagementTab (Shell)
+├── QuizDashboard (card grid, default view)
+│   ├── Search + Filter
+│   └── Quiz Cards → Edit opens Builder, Analytics opens Results
+├── QuizBuilder (workspace view)
+│   ├── Left: Question List (drag-reorder)
+│   ├── Center: Question Editor + Preview
+│   └── Right: Element Library + Settings
+└── QuizResultsBoard (grading view)
+    ├── Submission Table
+    ├── Justify View (per-student paper)
+    └── Export to Excel
+```
 
 ### Technical Details
-- Date filtering uses `date-fns` format with Shadcn Calendar + Popover
-- CSV export uses client-side Blob creation + `URL.createObjectURL` for download
-- Revenue share calculation: `item_price * (course.revenue_share_pct || global_share) / 100`
-- Withdrawal flow: instructor creates `withdrawal_request` type transaction -> admin approves -> `debit_wallet` RPC called -> transaction updated
-- All wallet operations use existing `credit_wallet` and `debit_wallet` RPCs for atomic balance updates
-- Checkout dynamically reads `payment_gateways` where `is_active = true` to show available methods
+- Drag-and-drop uses HTML5 drag API (no external library needed, matching existing patterns)
+- Session cache uses `localStorage` key `quiz_session_{quizId}_{userId}` for progress persistence
+- Anti-cheat uses `document.addEventListener('visibilitychange', ...)` and `beforeunload`
+- Auto-submit triggers existing `submitQuiz` mutation with whatever answers are cached
+- Negative marking: `finalScore = correctPoints - (wrongCount * negativeMarks)`
+- Quiz number auto-generated: `QUIZ-${String(count + 1).padStart(3, '0')}`
+- Excel export uses same CSV/Blob pattern as Payment Dashboard
+- Question images uploaded to existing `media` storage bucket
+- All quiz changes broadcast via realtime subscriptions
 
