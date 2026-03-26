@@ -276,7 +276,24 @@ const AssignmentTab = () => {
             <div className="bg-muted rounded-lg p-3 text-sm max-h-32 overflow-y-auto">{gradeDialog.submission.submission_text}</div>
           )}
           {gradeDialog.submission?.file_url && (
-            <a href={gradeDialog.submission.file_url} target="_blank" rel="noopener" className="text-sm text-primary underline flex items-center gap-1"><FileText className="h-3 w-3" /> View file</a>
+            <a href={gradeDialog.submission.file_url} target="_blank" rel="noopener" className="text-sm text-primary underline flex items-center gap-1.5">
+              {gradeDialog.submission.file_url.includes('drive.google.com') || gradeDialog.submission.file_url.includes('docs.google.com') ? (
+                <>
+                  <svg className="h-4 w-4 shrink-0" viewBox="0 0 87.3 78" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M6.6 66.85L3.3 61.35 29.3 17.45H58.1L31.65 61.65Z" fill="#0066DA"/>
+                    <path d="M27.5 78L0 39 13.7 17.45 41.2 56.55Z" fill="#00AC47"/>
+                    <path d="M45.5 78H0L13.7 56.55H59.2Z" fill="#EA4335"/>
+                    <path d="M73.6 78H45.5L59.2 56.55H86.8Z" fill="#00832D"/>
+                    <path d="M86.8 56.55L73.6 78 45.5 34.1 58.1 17.45Z" fill="#2684FC"/>
+                    <path d="M58.1 17.45L86.8 56.55 73.1 34.1Z" fill="#FFBA00"/>
+                  </svg>
+                  Open in Google Drive
+                  <Badge variant="outline" className="text-[10px] px-1.5 py-0">Drive</Badge>
+                </>
+              ) : (
+                <><FileText className="h-3 w-3" /> View file</>
+              )}
+            </a>
           )}
           <div className="space-y-3">
             <div>
