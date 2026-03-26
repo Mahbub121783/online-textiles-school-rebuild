@@ -2024,6 +2024,48 @@ export type Database = {
           },
         ]
       }
+      wallet_topup_requests: {
+        Row: {
+          account_number: string | null
+          admin_note: string | null
+          amount: number
+          created_at: string | null
+          id: string
+          payment_method: string
+          processed_at: string | null
+          processed_by: string | null
+          status: string
+          transaction_id: string | null
+          user_id: string
+        }
+        Insert: {
+          account_number?: string | null
+          admin_note?: string | null
+          amount: number
+          created_at?: string | null
+          id?: string
+          payment_method: string
+          processed_at?: string | null
+          processed_by?: string | null
+          status?: string
+          transaction_id?: string | null
+          user_id: string
+        }
+        Update: {
+          account_number?: string | null
+          admin_note?: string | null
+          amount?: number
+          created_at?: string | null
+          id?: string
+          payment_method?: string
+          processed_at?: string | null
+          processed_by?: string | null
+          status?: string
+          transaction_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       wallet_transactions: {
         Row: {
           amount: number
