@@ -64,6 +64,18 @@ export function useAdminRealtime() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'site_settings' }, () => {
         queryClient.invalidateQueries({ queryKey: ['site-settings'] });
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'quizzes' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['admin-quizzes'] });
+        queryClient.invalidateQueries({ queryKey: ['quiz-question-counts'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'quiz_questions' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['quiz-question-counts'] });
+        queryClient.invalidateQueries({ queryKey: ['quiz-edit-questions'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'quiz_attempts' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['quiz-attempt-counts'] });
+        queryClient.invalidateQueries({ queryKey: ['quiz-results-attempts'] });
+      })
       .subscribe();
 
     return () => {
