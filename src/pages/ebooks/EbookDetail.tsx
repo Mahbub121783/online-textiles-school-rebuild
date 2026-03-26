@@ -212,6 +212,17 @@ const EbookDetail = () => {
           </div>
         </div>
       </main>
+      {/* Fixed mobile action bar for purchased users */}
+      {isPurchased && (
+        <div className="fixed bottom-14 left-0 right-0 z-40 md:hidden bg-card border-t shadow-lg px-4 py-3">
+          <Button
+            className="w-full bg-accent hover:bg-accent/90 text-accent-foreground font-semibold gap-2"
+            onClick={handleReadNow}
+          >
+            <BookOpen className="h-4 w-4" /> Read Now
+          </Button>
+        </div>
+      )}
       <Footer /><BottomNav />
     </div>
   );
