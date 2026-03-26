@@ -446,8 +446,30 @@ const Checkout = () => {
                     <p>Branch: {bankGateway.credentials?.branch}</p>
                     {bankGateway.credentials?.routing_number && <p>Routing: {bankGateway.credentials.routing_number}</p>}
                     <div className="space-y-1 mt-3">
-                      <Label className="text-sm">Transaction Reference</Label>
-                      <Input placeholder="Enter bank reference number" value={transactionId} onChange={(e) => setTransactionId(e.target.value)} />
+                      <Label className="text-sm">Transaction Reference *</Label>
+                      <Input placeholder="Enter bank reference number" value={transactionId} onChange={(e) => setTransactionId(e.target.value)} required />
+                    </div>
+                  </div>
+                )}
+
+                {/* Manual Payment Instructions (when no gateways configured) */}
+                {paymentMethod === 'manual' && (
+                  <div className="bg-muted rounded-lg p-4 space-y-3">
+                    <div className="text-center">
+                      <p className="text-sm font-medium text-muted-foreground mb-1">Send ৳{total.toLocaleString()} via bKash / Nagad / Rocket</p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Contact admin for payment number, or check the website for payment instructions.
+                      </p>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-sm">Transaction ID *</Label>
+                      <Input
+                        placeholder="Enter your Transaction ID (e.g., TRX1234ABCD)"
+                        value={transactionId}
+                        onChange={(e) => setTransactionId(e.target.value)}
+                        required
+                      />
+                      <p className="text-xs text-muted-foreground">After sending money, enter the Transaction ID you received.</p>
                     </div>
                   </div>
                 )}
