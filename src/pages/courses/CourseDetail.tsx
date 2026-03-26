@@ -391,6 +391,13 @@ const CourseDetail = () => {
                     <Play className="h-4 w-4 mr-2" />
                     {completedIds.size > 0 ? 'Continue Learning' : 'Start Learning'}
                   </Button>
+                ) : hasPendingOrder ? (
+                  <div className="space-y-2">
+                    <Button className="w-full h-12" variant="secondary" disabled>
+                      <Clock className="h-4 w-4 mr-2" /> Order Pending Verification
+                    </Button>
+                    <p className="text-xs text-center text-muted-foreground">Your purchase is being verified by admin.</p>
+                  </div>
                 ) : (
                   <>
                     <Button className="w-full h-12 bg-accent hover:bg-accent/90 text-accent-foreground font-semibold" onClick={() => addItem({ id: course.id, type: 'course', title: course.title, price: originalPrice, discount_price: course.discount_price ?? undefined })}>

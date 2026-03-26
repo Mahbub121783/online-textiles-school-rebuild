@@ -175,6 +175,13 @@ const EbookDetail = () => {
                 >
                   <BookOpen className="h-5 w-5" /> Read Now
                 </Button>
+              ) : hasPendingOrder ? (
+                <div className="space-y-2">
+                  <Button size="lg" variant="secondary" disabled className="gap-2">
+                    <Clock className="h-5 w-5" /> Order Pending Verification
+                  </Button>
+                  <p className="text-xs text-muted-foreground">Your purchase is being verified by admin.</p>
+                </div>
               ) : (
                 <div className="flex gap-3">
                   <Button
