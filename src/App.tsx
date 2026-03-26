@@ -113,6 +113,7 @@ const App = () => (
                   <Route path="certificates" element={<CertificatesPage />} />
                   <Route path="invoices" element={<InvoicesPage />} />
                   <Route path="referrals" element={<ReferralsPage />} />
+                  <Route path="notifications" element={<NotificationsPage />} />
                   <Route path="wallet" element={<WalletPage />} />
                   <Route path="settings" element={<SettingsPage />} />
                 </Route>
