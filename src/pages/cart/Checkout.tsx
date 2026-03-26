@@ -369,33 +369,7 @@ const Checkout = () => {
               {/* Payment Method */}
               <div className="bg-card border rounded-xl p-6 space-y-4">
                 <h2 className="font-heading font-bold text-lg">Payment Method</h2>
-                <RadioGroup value={paymentMethod} onValueChange={(v) => { setPaymentMethod(v); setTransactionId(''); }} className="space-y-3">
-                  {/* UddoktaPay (aggregator) */}
-                  {getGateway('uddoktapay') && (
-                    <PaymentOption value="uddoktapay" icon={gatewayIcons.uddoktapay} title="bKash / Nagad / Rocket (Auto)" subtitle="Pay via UddoktaPay gateway" />
-                  )}
-
-                  {/* Send Money options */}
-                  {sendMoneyGateways.map((gw: any) => (
-                    <PaymentOption
-                      key={gw.gateway_name}
-                      value={`${gw.gateway_name}_send_money`}
-                      icon={gatewayIcons[gw.gateway_name]}
-                      title={`${gw.display_name} Send Money`}
-                      subtitle={`Send to: ${gw.credentials?.phone_number || 'N/A'} (${gw.credentials?.account_type || 'Personal'})`}
-                    />
-                  ))}
-
-                  {/* Bank Transfer */}
-                  {bankGateway && (
-                    <PaymentOption
-                      value="bank"
-                      icon={gatewayIcons.bank}
-                      title="Bank Transfer"
-                      subtitle={`${bankGateway.credentials?.bank_name || 'Bank'} — ${bankGateway.credentials?.account_number || ''}`}
-                    />
-                  )}
-
+                <RadioGroup value={paymentMethod} onValueChange={(v) => { setPaymentMethod(v); setTransactionId(''); setSenderNumber(''); setManualSubMethod(''); }} className="space-y-3">
                   {/* Wallet */}
                   <div className="flex items-center space-x-3 border rounded-lg p-4 cursor-pointer hover:bg-muted/50">
                     <RadioGroupItem value="wallet" id="wallet" disabled={walletBalance <= 0} />
@@ -413,32 +387,111 @@ const Checkout = () => {
                     <PaymentOption value="sslcommerz" icon={gatewayIcons.sslcommerz} title="SSLCommerz" subtitle="Pay via SSLCommerz gateway (Cards, MFS, Net Banking)" />
                   )}
 
-                  {/* Manual fallback if no gateways configured */}
-                  {activeGateways.length === 0 && (
-                    <PaymentOption value="manual" icon={<CreditCard className="h-5 w-5 text-primary" />} title="Manual Payment" subtitle="Send money via bKash/Nagad/Rocket and provide Transaction ID" />
+                  {/* UddoktaPay */}
+                  {getGateway('uddoktapay') && (
+                    <PaymentOption value="uddoktapay" icon={gatewayIcons.uddoktapay} title="bKash / Nagad / Rocket (Auto)" subtitle="Pay via UddoktaPay gateway" />
                   )}
+
+                  {/* Bank Transfer */}
+                  {bankGateway && (
+                    <PaymentOption
+                      value="bank"
+                      icon={gatewayIcons.bank}
+                      title="Bank Transfer"
+                      subtitle={`${bankGateway.credentials?.bank_name || 'Bank'} — ${bankGateway.credentials?.account_number || ''}`}
+                    />
+                  )}
+
+                  {/* Manual Payment — always show */}
+                  <div className="flex items-center space-x-3 border rounded-lg p-4 cursor-pointer hover:bg-muted/50">
+                    <RadioGroupItem value="manual" id="manual" />
+                    <Label htmlFor="manual" className="flex items-center gap-2 cursor-pointer flex-1">
+                      <Smartphone className="h-5 w-5 text-primary" />
+                      <div>
+                        <p className="font-medium">Manual Payment</p>
+                        <p className="text-xs text-muted-foreground">Send money via bKash / Nagad / Rocket</p>
+                      </div>
+                    </Label>
+                  </div>
                 </RadioGroup>
 
-                {/* Send Money Instructions */}
-                {isSendMoneyMethod && sendMoneyNumber && (
-                  <div className="bg-muted rounded-lg p-4 space-y-3">
-                    <div className="text-center">
-                      <p className="text-sm font-medium text-muted-foreground mb-1">Send ৳{total.toLocaleString()} to:</p>
-                      <p className="text-2xl font-bold font-heading text-primary">{sendMoneyNumber}</p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        via {selectedGatewayData?.display_name} Send Money ({sendMoneyAccountType || 'Personal'})
-                      </p>
+                {/* Manual Payment — Sub-method selector */}
+                {isManualPayment && (
+                  <div className="border rounded-lg p-4 space-y-4 bg-muted/30">
+                    <p className="text-sm font-medium">Select Payment Method:</p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {['bkash', 'nagad', 'rocket'].map(method => {
+                        const gw = activeGateways.find((g: any) => g.gateway_name === method);
+                        const meta = manualMethodIcons[method];
+                        const isSelected = manualSubMethod === method;
+                        return (
+                          <button
+                            key={method}
+                            type="button"
+                            onClick={() => { setManualSubMethod(method); setTransactionId(''); setSenderNumber(''); }}
+                            className={`flex flex-col items-center gap-1.5 p-3 rounded-lg border-2 transition-all ${
+                              isSelected
+                                ? 'border-primary bg-primary/5 shadow-sm'
+                                : 'border-border hover:border-primary/40 hover:bg-muted/50'
+                            }`}
+                          >
+                            <span className={meta.color}>{meta.icon}</span>
+                            <span className="text-xs font-medium capitalize">{gw?.display_name || method}</span>
+                          </button>
+                        );
+                      })}
                     </div>
-                    <div className="space-y-1">
-                      <Label className="text-sm">Transaction ID *</Label>
-                      <Input
-                        placeholder="Enter your Transaction ID (e.g., TRX1234ABCD)"
-                        value={transactionId}
-                        onChange={(e) => setTransactionId(e.target.value)}
-                        required
-                      />
-                      <p className="text-xs text-muted-foreground">After sending money, enter the Transaction ID you received.</p>
-                    </div>
+
+                    {/* Selected method details */}
+                    {manualSubMethod && selectedManualGateway && (
+                      <div className="bg-card border rounded-lg p-4 space-y-4">
+                        <div className="text-center space-y-1">
+                          <p className="text-sm text-muted-foreground">Send <span className="font-bold text-foreground">৳{total.toLocaleString()}</span> via {selectedManualGateway.display_name} Send Money</p>
+                          <p className="text-2xl font-bold font-heading text-primary">{selectedManualGateway.credentials?.phone_number || 'N/A'}</p>
+                          <p className="text-xs text-muted-foreground">Account Type: {selectedManualGateway.credentials?.account_type || 'Personal'}</p>
+                        </div>
+                        <div className="space-y-3">
+                          <div className="space-y-1">
+                            <Label className="text-sm">Your {selectedManualGateway.display_name} Number *</Label>
+                            <Input
+                              placeholder="Enter your sender number"
+                              value={senderNumber}
+                              onChange={(e) => setSenderNumber(e.target.value)}
+                              required
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-sm">Transaction ID (TrxID) *</Label>
+                            <Input
+                              placeholder="Enter your Transaction ID (e.g., TRX1234ABCD)"
+                              value={transactionId}
+                              onChange={(e) => setTransactionId(e.target.value)}
+                              required
+                            />
+                            <p className="text-xs text-muted-foreground">After sending money, enter the Transaction ID you received.</p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Fallback if sub-method selected but no gateway configured */}
+                    {manualSubMethod && !selectedManualGateway && (
+                      <div className="bg-card border rounded-lg p-4 space-y-4">
+                        <p className="text-sm text-center text-muted-foreground">
+                          {manualSubMethod.charAt(0).toUpperCase() + manualSubMethod.slice(1)} payment details not configured yet. Please contact admin.
+                        </p>
+                        <div className="space-y-3">
+                          <div className="space-y-1">
+                            <Label className="text-sm">Your Number *</Label>
+                            <Input placeholder="Enter your sender number" value={senderNumber} onChange={(e) => setSenderNumber(e.target.value)} required />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-sm">Transaction ID (TrxID) *</Label>
+                            <Input placeholder="Enter your Transaction ID" value={transactionId} onChange={(e) => setTransactionId(e.target.value)} required />
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -454,28 +507,6 @@ const Checkout = () => {
                     <div className="space-y-1 mt-3">
                       <Label className="text-sm">Transaction Reference *</Label>
                       <Input placeholder="Enter bank reference number" value={transactionId} onChange={(e) => setTransactionId(e.target.value)} required />
-                    </div>
-                  </div>
-                )}
-
-                {/* Manual Payment Instructions (when no gateways configured) */}
-                {paymentMethod === 'manual' && (
-                  <div className="bg-muted rounded-lg p-4 space-y-3">
-                    <div className="text-center">
-                      <p className="text-sm font-medium text-muted-foreground mb-1">Send ৳{total.toLocaleString()} via bKash / Nagad / Rocket</p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Contact admin for payment number, or check the website for payment instructions.
-                      </p>
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-sm">Transaction ID *</Label>
-                      <Input
-                        placeholder="Enter your Transaction ID (e.g., TRX1234ABCD)"
-                        value={transactionId}
-                        onChange={(e) => setTransactionId(e.target.value)}
-                        required
-                      />
-                      <p className="text-xs text-muted-foreground">After sending money, enter the Transaction ID you received.</p>
                     </div>
                   </div>
                 )}
