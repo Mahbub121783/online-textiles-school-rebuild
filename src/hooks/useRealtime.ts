@@ -112,6 +112,9 @@ export function useInstructorRealtime() {
         queryClient.invalidateQueries({ queryKey: ['instructor-courses'] });
         queryClient.invalidateQueries({ queryKey: ['instructor-courses-revenue'] });
       })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      })
       .subscribe();
 
     return () => {
