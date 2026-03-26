@@ -236,90 +236,81 @@ const GradebookTab = () => {
                 const studentMarks = getStudentManualMarks(e.user_id, e.course_id);
 
                 return (
-                  <Collapsible key={e.id} asChild open={isOpen} onOpenChange={() => toggleExpand(e.id)}>
-                    <>
-                      <CollapsibleTrigger asChild>
-                        <TableRow className="cursor-pointer hover:bg-muted/50">
-                          <TableCell className="w-8 pl-3">
-                            {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                          </TableCell>
-                          <TableCell className="font-medium text-sm">{e.user_profiles?.full_name || 'Unknown'}</TableCell>
-                          <TableCell className="text-sm text-muted-foreground truncate max-w-[180px]">{e.courses?.title || '—'}</TableCell>
-                          <TableCell className="text-sm">{scores.quizPct > 0 ? `${scores.quizPct}%` : '—'}</TableCell>
-                          <TableCell className="text-sm">{scores.assignPct > 0 ? `${scores.assignPct}%` : '—'}</TableCell>
-                          <TableCell className="text-sm">{scores.manualPct > 0 ? `${scores.manualPct}%` : '—'}</TableCell>
-                          <TableCell>
-                            {scores.hasData ? (
-                              <Badge className={`text-xs ${gradeColor(scores.finalScore)}`}>{scores.finalScore}/100</Badge>
-                            ) : (
-                              <span className="text-xs text-muted-foreground">—</span>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      </CollapsibleTrigger>
-                      <CollapsibleContent asChild>
-                        <TableRow>
-                          <TableCell colSpan={7} className="bg-muted/30 p-4">
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-                              {/* Quizzes */}
-                              <div>
-                                <p className="font-semibold mb-1">Quiz Scores</p>
-                                {studentQuizzes.length === 0 ? <p className="text-muted-foreground">No attempts</p> : (
-                                  <div className="space-y-1">
-                                    {studentQuizzes.map((a: any) => (
-                                      <div key={a.id} className="flex justify-between">
-                                        <span className="truncate">{a.quizzes?.title || 'Quiz'}</span>
-                                        <span className="font-mono">{a.score}/{a.total_points} ({Math.round(Number(a.percentage))}%)</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
-
-                              {/* Assignments */}
-                              <div>
-                                <p className="font-semibold mb-1">Assignment Scores</p>
-                                {studentAssigns.length === 0 ? <p className="text-muted-foreground">No submissions</p> : (
-                                  <div className="space-y-1">
-                                    {studentAssigns.map((s: any) => (
-                                      <div key={s.id} className="flex justify-between">
-                                        <span className="truncate">{s.assignments?.title || 'Assignment'}</span>
-                                        <span className="font-mono">{s.score != null ? `${s.score}/${s.assignments?.max_score || 100}` : 'Pending'}</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
-
-                              {/* Manual Marks */}
-                              <div>
-                                <div className="flex items-center justify-between mb-1">
-                                  <p className="font-semibold">Manual Marks</p>
-                                  <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => openManualMark(e.user_id, e.course_id)}>
-                                    <Plus className="h-3 w-3" />
-                                  </Button>
+                  <React.Fragment key={e.id}>
+                    <TableRow className="cursor-pointer hover:bg-muted/50" onClick={() => toggleExpand(e.id)}>
+                      <TableCell className="w-8 pl-3">
+                        {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                      </TableCell>
+                      <TableCell className="font-medium text-sm">{e.user_profiles?.full_name || 'Unknown'}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground truncate max-w-[180px]">{e.courses?.title || '—'}</TableCell>
+                      <TableCell className="text-sm">{scores.quizPct > 0 ? `${scores.quizPct}%` : '—'}</TableCell>
+                      <TableCell className="text-sm">{scores.assignPct > 0 ? `${scores.assignPct}%` : '—'}</TableCell>
+                      <TableCell className="text-sm">{scores.manualPct > 0 ? `${scores.manualPct}%` : '—'}</TableCell>
+                      <TableCell>
+                        {scores.hasData ? (
+                          <Badge className={`text-xs ${gradeColor(scores.finalScore)}`}>{scores.finalScore}/100</Badge>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                    {isOpen && (
+                      <TableRow>
+                        <TableCell colSpan={7} className="bg-muted/30 p-4">
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                            <div>
+                              <p className="font-semibold mb-1">Quiz Scores</p>
+                              {studentQuizzes.length === 0 ? <p className="text-muted-foreground">No attempts</p> : (
+                                <div className="space-y-1">
+                                  {studentQuizzes.map((a: any) => (
+                                    <div key={a.id} className="flex justify-between">
+                                      <span className="truncate">{a.quizzes?.title || 'Quiz'}</span>
+                                      <span className="font-mono">{a.score}/{a.total_points} ({Math.round(Number(a.percentage))}%)</span>
+                                    </div>
+                                  ))}
                                 </div>
-                                {studentMarks.length === 0 ? <p className="text-muted-foreground">No marks</p> : (
-                                  <div className="space-y-1">
-                                    {studentMarks.map((m: any) => (
-                                      <div key={m.id} className="flex items-center justify-between">
-                                        <span className="truncate">{m.label}</span>
-                                        <div className="flex items-center gap-1">
-                                          <span className="font-mono">{m.score}/{m.max_score}</span>
-                                          <button onClick={() => openManualMark(e.user_id, e.course_id, m)} className="hover:text-primary"><Pencil className="h-3 w-3" /></button>
-                                          <button onClick={() => deleteManualMark.mutate(m.id)} className="hover:text-destructive"><Trash2 className="h-3 w-3" /></button>
-                                        </div>
-                                      </div>
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
+                              )}
                             </div>
-                          </TableCell>
-                        </TableRow>
-                      </CollapsibleContent>
-                    </>
-                  </Collapsible>
+                            <div>
+                              <p className="font-semibold mb-1">Assignment Scores</p>
+                              {studentAssigns.length === 0 ? <p className="text-muted-foreground">No submissions</p> : (
+                                <div className="space-y-1">
+                                  {studentAssigns.map((s: any) => (
+                                    <div key={s.id} className="flex justify-between">
+                                      <span className="truncate">{s.assignments?.title || 'Assignment'}</span>
+                                      <span className="font-mono">{s.score != null ? `${s.score}/${s.assignments?.max_score || 100}` : 'Pending'}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                            <div>
+                              <div className="flex items-center justify-between mb-1">
+                                <p className="font-semibold">Manual Marks</p>
+                                <Button variant="ghost" size="icon" className="h-5 w-5" onClick={(ev) => { ev.stopPropagation(); openManualMark(e.user_id, e.course_id); }}>
+                                  <Plus className="h-3 w-3" />
+                                </Button>
+                              </div>
+                              {studentMarks.length === 0 ? <p className="text-muted-foreground">No marks</p> : (
+                                <div className="space-y-1">
+                                  {studentMarks.map((m: any) => (
+                                    <div key={m.id} className="flex items-center justify-between">
+                                      <span className="truncate">{m.label}</span>
+                                      <div className="flex items-center gap-1">
+                                        <span className="font-mono">{m.score}/{m.max_score}</span>
+                                        <button onClick={(ev) => { ev.stopPropagation(); openManualMark(e.user_id, e.course_id, m); }} className="hover:text-primary"><Pencil className="h-3 w-3" /></button>
+                                        <button onClick={(ev) => { ev.stopPropagation(); deleteManualMark.mutate(m.id); }} className="hover:text-destructive"><Trash2 className="h-3 w-3" /></button>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </React.Fragment>
                 );
               })}
             </TableBody>
