@@ -13,7 +13,8 @@ import jsPDF from 'jspdf';
 
 const InvoicesPage = () => {
   const { user } = useAuth();
-  const { settings } = useSettings();
+  const { data: settingsMap } = useSettings();
+  const siteName = settingsMap?.site_name || 'Online Textile School';
   const [downloading, setDownloading] = useState<string | null>(null);
 
   const { data: invoices, isLoading } = useQuery({
