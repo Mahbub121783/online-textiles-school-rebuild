@@ -401,9 +401,14 @@ const Checkout = () => {
                     </Label>
                   </div>
 
-                  {/* Manual fallback if no gateways */}
+                  {/* SSLCommerz */}
+                  {getGateway('sslcommerz') && (
+                    <PaymentOption value="sslcommerz" icon={gatewayIcons.sslcommerz} title="SSLCommerz" subtitle="Pay via SSLCommerz gateway (Cards, MFS, Net Banking)" />
+                  )}
+
+                  {/* Manual fallback if no gateways configured */}
                   {activeGateways.length === 0 && (
-                    <PaymentOption value="manual" icon={<CreditCard className="h-5 w-5 text-primary" />} title="Manual Payment" subtitle="Contact admin for payment instructions" />
+                    <PaymentOption value="manual" icon={<CreditCard className="h-5 w-5 text-primary" />} title="Manual Payment" subtitle="Send money via bKash/Nagad/Rocket and provide Transaction ID" />
                   )}
                 </RadioGroup>
 
