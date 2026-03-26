@@ -75,6 +75,11 @@ const PaymentCancel = lazy(() => import("./pages/payment/PaymentCancel"));
 const DynamicPage = lazy(() => import("./pages/cms/DynamicPage"));
 const BlogList = lazy(() => import("./pages/cms/BlogList"));
 const BlogPost = lazy(() => import("./pages/cms/BlogPost"));
+const AboutPage = lazy(() => import("./pages/static/AboutPage"));
+const ContactPage = lazy(() => import("./pages/static/ContactPage"));
+const PrivacyPage = lazy(() => import("./pages/static/PrivacyPage"));
+const TermsPage = lazy(() => import("./pages/static/TermsPage"));
+const BecomeInstructor = lazy(() => import("./pages/static/BecomeInstructor"));
 
 const queryClient = new QueryClient();
 
