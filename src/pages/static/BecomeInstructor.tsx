@@ -54,13 +54,13 @@ const BecomeInstructor = () => {
   const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
-    full_name: '',
-    email: '',
-    phone: '',
+    full_name: profile?.full_name || '',
+    email: user?.email || '',
+    phone: profile?.phone || '',
     expertise: '',
     experience_years: '',
     qualification: '',
-    university: '',
+    university: profile?.university || '',
     bio: '',
     linkedin_url: '',
     sample_video_url: '',

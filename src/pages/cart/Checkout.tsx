@@ -20,9 +20,14 @@ import { useWallet } from '@/hooks/useEnrollments';
 
 const Checkout = () => {
   const { items, getTotal, clearCart } = useCartStore();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const navigate = useNavigate();
-  const [formData, setFormData] = useState({ fullName: '', email: '', phone: '', district: '' });
+  const [formData, setFormData] = useState(() => ({
+    fullName: profile?.full_name || '',
+    email: user?.email || '',
+    phone: profile?.phone || '',
+    district: profile?.district || '',
+  }));
   const [couponCode, setCouponCode] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<any>(null);
   const [couponLoading, setCouponLoading] = useState(false);
