@@ -17,6 +17,7 @@ const AdminMedia = () => {
   const [uploading, setUploading] = useState(false);
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const { upload: cloudinaryUpload, isConfigured: cloudinaryConfigured } = useCloudinaryUpload();
 
   const { data: media = [], isLoading } = useQuery({
     queryKey: ['admin-media'],
