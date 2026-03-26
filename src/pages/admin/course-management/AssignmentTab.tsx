@@ -99,7 +99,7 @@ const AssignmentTab = () => {
   };
 
   const handleSave = () => {
-    if (!form.title.trim() || !form.course_id) return toast.error('Title and course required');
+    if (!form.title.trim()) return toast.error('Title is required');
     const payload: any = { title: form.title, course_id: form.course_id, description: form.description, instructions: form.instructions, max_score: parseInt(form.max_score) || 100, due_days: parseInt(form.due_days) || 7, is_published: form.is_published };
     if (editDialog.assignment) payload.id = editDialog.assignment.id;
     saveAssignment.mutate(payload);
