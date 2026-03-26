@@ -1,77 +1,45 @@
 
 
-## Root Cause Analysis
+## Problem
 
-**The `order_items` table has 0 rows across the entire database.** This is the single root cause of all visible symptoms:
+When a student has already purchased a course or eBook, the UI still shows pricing and "Add to Cart" buttons in multiple places:
 
-1. "My Courses" / "My eBooks" show empty -- they depend on `enrollments` (which were never created because admin approval reads empty `order_items`)
-2. "My Orders" shows orders but no item names -- the `order_items` join returns `[]`
-3. Dashboard stats show 0 courses -- `useEnrollments()` returns nothing
-4. Invoice PDFs show "No items" -- they join on `order_items`
-5. Re-purchase prevention doesn't work -- it queries `order_items` which is empty
-
-**Why order_items is empty:** In `Checkout.tsx` line 211, the insert result error is **silently discarded**:
-```typescript
-await supabase.from('order_items').insert(orderItems);
-// ^ error not checked!
-```
-
-The RLS policy for `order_items` INSERT uses a subquery: `EXISTS (SELECT 1 FROM orders o WHERE o.id = order_items.order_id AND o.user_id = auth.uid())`. This should work since the order was just inserted. However, the error is never checked, so if it fails for any reason (type mismatch, constraint, etc.), the checkout still "succeeds" from the user's perspective.
-
-**Secondary issue:** Admin notification insert also silently fails because students can only insert notifications where `user_id = auth.uid()`, but the code tries to insert for admin user IDs.
-
----
+1. **Course Detail page (mobile)**: The sticky purchase card with "Start Learning" renders below all tab content, so the user scrolls through overview, curriculum, instructor tabs before seeing the action button
+2. **Course Catalog page**: Uses hardcoded MOCK_COURSES -- never shows real courses or enrollment status. Always shows prices and "Add" buttons even for purchased courses
+3. **eBook Catalog page**: Always shows prices and cart buttons, never checks if the user already purchased
+4. **eBook Detail page**: Already handles purchased state correctly but could be improved
 
 ## Plan
 
-### 1. Fix Checkout.tsx -- Capture all insert errors (Critical)
-- Add error checking for `order_items` insert (destructure and throw on error)
-- Add error checking for `invoices` insert
-- Add error checking for `coupon_usages` insert
-- Fix admin notification: use a security-definer function or insert self-notification only (admins will see orders via the admin panel)
-- Wrap the entire checkout in a try/catch that rolls back (deletes the order) on failure
+### 1. CourseDetail.tsx -- Add fixed bottom action bar for enrolled users on mobile
 
-### 2. DB Migration -- Create edge function for order creation (Robust approach)
-Create a security-definer edge function `create-order` that handles the entire order creation atomically:
-- Inserts order, order_items, invoice in a single transaction
-- This avoids RLS timing issues entirely
-- Returns the order ID on success
+- When `isEnrolled` is true, render a **fixed bottom bar** (above BottomNav) with "Start/Continue Learning" button so the user doesn't need to scroll to the sidebar card
+- On mobile, the sidebar enrolled card becomes redundant -- the fixed bar provides instant access
+- Keep the sidebar card for desktop (lg+) as-is
 
-**Alternative simpler approach:** Since RLS policies look correct, just add proper error handling and debug the actual error. The simpler fix is to:
-- Add `{ error }` destructuring to every insert
-- Log and throw on errors
-- This will reveal the actual RLS/constraint error
+### 2. CourseCatalog.tsx -- Replace MOCK_COURSES with real Supabase data + enrollment awareness
 
-### 3. Fix admin notifications from student context
-- Create a DB migration adding a security-definer function `notify_admins` that inserts notifications for all admin users
-- Or: simply remove admin notification from checkout (admins see new orders in the admin panel via realtime)
+- Fetch courses from `courses` table instead of hardcoded mock data
+- Fetch user's enrollments to identify purchased courses
+- For enrolled courses: replace price/cart button with a green "Enrolled" badge and "Continue" button that navigates directly to the next uncompleted lesson
+- For non-enrolled courses: keep current price + Add to Cart behavior
 
-### 4. Auto-match broken historical orders
-- Write a one-time data repair script that:
-  - Looks at each order's `total` amount and `created_at` timestamp
-  - Matches against course/ebook prices to infer what was purchased
-  - Inserts the missing `order_items` rows
-  - For completed orders, creates missing `enrollments`
+### 3. EbookCatalog.tsx -- Add purchase awareness to catalog cards
 
-### 5. Fix AdminOrders approval to also handle super_admin role for order_items SELECT
-- The `order_items` SELECT policy only allows `has_role(auth.uid(), 'admin')` -- add `super_admin` too
+- Fetch user's purchased eBook IDs (via `order_items` with completed orders)
+- For purchased eBooks: replace price/cart button with "Read Now" button that navigates to `/read/{id}`
+- For non-purchased: keep current price + cart behavior
+
+### 4. EbookDetail.tsx -- Add fixed bottom action bar for purchased state on mobile
+
+- Similar to courses: when `isPurchased`, show a fixed bottom bar with "Read Now" button above BottomNav
 
 ### Files to modify
 
-| Action | File | Purpose |
-|--------|------|---------|
-| Edit | `src/pages/cart/Checkout.tsx` | Add error handling for all inserts; fix notification logic |
-| Migration | SQL | Add `notify_admins()` security-definer function; fix `order_items` SELECT policy to include `super_admin` |
-| Script | One-time data repair | Auto-match and insert missing `order_items` + `enrollments` for existing completed orders |
-| Edit | `src/pages/admin/AdminOrders.tsx` | Ensure approval flow creates enrollments for ebook items too (currently only courses) |
-
-### Technical details
-
-The checkout insert chain will become:
-```typescript
-const { error: itemsError } = await supabase.from('order_items').insert(orderItems);
-if (itemsError) throw new Error(`Failed to save order items: ${itemsError.message}`);
-```
-
-For data repair, the script will match order totals to course/ebook prices and insert the inferred items. Since there are only 4 orders and known prices, the matching is deterministic.
+| File | Change |
+|------|--------|
+| `src/pages/courses/CourseDetail.tsx` | Add fixed mobile action bar for enrolled users |
+| `src/pages/courses/CourseCatalog.tsx` | Replace mock data with Supabase query; add enrollment-aware card UI |
+| `src/pages/ebooks/EbookCatalog.tsx` | Add purchase check; show "Read Now" for owned eBooks |
+| `src/pages/ebooks/EbookDetail.tsx` | Add fixed mobile action bar for purchased state |
 
