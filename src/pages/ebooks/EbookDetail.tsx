@@ -18,13 +18,16 @@ const EbookDetail = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { addItem, items } = useCartStore();
+  const [secureUrl, setSecureUrl] = useState<string | null>(null);
+  const [loadingReader, setLoadingReader] = useState(false);
 
+  // Exclude file_url from client query — anti-piracy
   const { data: ebook, isLoading } = useQuery({
     queryKey: ['ebook', slug],
     queryFn: async () => {
       const { data } = await supabase
         .from('ebooks')
-        .select('*, categories(name)')
+        .select('id, title, slug, description, author, cover_url, price, discount_price, page_count, is_published, category_id, tags, sub_writers, age_restriction, categories(name)')
         .eq('slug', slug!)
         .single();
       return data;
@@ -32,7 +35,6 @@ const EbookDetail = () => {
     enabled: !!slug,
   });
 
-  // Check if user purchased this ebook
   const { data: isPurchased } = useQuery({
     queryKey: ['ebook-purchased', ebook?.id, user?.id],
     enabled: !!ebook?.id && !!user,
@@ -48,6 +50,30 @@ const EbookDetail = () => {
       return !!data;
     },
   });
+
+  const handleReadNow = async () => {
+    if (!ebook || !user) return;
+    setLoadingReader(true);
+    try {
+      // Step 1: Generate a short-lived token
+      const { data: tokenData, error: tokenError } = await supabase.functions.invoke('ebook-secure-access', {
+        body: { action: 'generate_token', ebook_id: ebook.id },
+      });
+      if (tokenError || tokenData?.error) throw new Error(tokenData?.error || tokenError?.message || 'Token generation failed');
+
+      // Step 2: Use token to get secure file URL
+      const { data: fileData, error: fileError } = await supabase.functions.invoke('ebook-secure-access', {
+        body: { action: 'access_file', ebook_id: ebook.id, token: tokenData.token },
+      });
+      if (fileError || fileData?.error) throw new Error(fileData?.error || fileError?.message || 'File access failed');
+
+      setSecureUrl(fileData.url);
+    } catch (err: any) {
+      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } finally {
+      setLoadingReader(false);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -127,6 +153,9 @@ const EbookDetail = () => {
               )}
               <h1 className="font-heading text-3xl font-bold">{ebook.title}</h1>
               {ebook.author && <p className="text-muted-foreground">by <span className="font-medium text-foreground">{ebook.author}</span></p>}
+              {ebook.sub_writers && ebook.sub_writers.length > 0 && (
+                <p className="text-sm text-muted-foreground">Co-authors: {ebook.sub_writers.join(', ')}</p>
+              )}
               {ebook.page_count && <p className="text-sm text-muted-foreground">{ebook.page_count} pages</p>}
 
               <div className="flex items-baseline gap-3">
@@ -136,14 +165,34 @@ const EbookDetail = () => {
                 )}
               </div>
 
+              {ebook.tags && ebook.tags.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {ebook.tags.map((t: string) => (
+                    <span key={t} className="text-xs bg-muted px-2 py-0.5 rounded-full">{t}</span>
+                  ))}
+                </div>
+              )}
+
               {isPurchased ? (
                 <div className="space-y-3">
-                  <Button size="lg" className="bg-accent hover:bg-accent-hover text-accent-foreground gap-2">
-                    <BookOpen className="h-5 w-5" /> Read Now
+                  <Button
+                    size="lg"
+                    className="bg-accent hover:bg-accent-hover text-accent-foreground gap-2"
+                    onClick={handleReadNow}
+                    disabled={loadingReader}
+                  >
+                    {loadingReader ? <Loader2 className="h-5 w-5 animate-spin" /> : <BookOpen className="h-5 w-5" />}
+                    {loadingReader ? 'Loading Reader...' : 'Read Now'}
                   </Button>
-                  {ebook.file_url && (
+                  {secureUrl && (
                     <div className="mt-4 border rounded-xl overflow-hidden" style={{ height: '600px' }}>
-                      <iframe src={ebook.file_url} className="w-full h-full" title={ebook.title} />
+                      <iframe
+                        src={secureUrl}
+                        className="w-full h-full"
+                        title={ebook.title}
+                        sandbox="allow-same-origin allow-scripts"
+                        referrerPolicy="no-referrer"
+                      />
                     </div>
                   )}
                 </div>
