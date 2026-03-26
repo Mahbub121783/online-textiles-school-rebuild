@@ -1,95 +1,57 @@
 
-Fix the Cloudinary issue by correcting the signature logic and tightening the overall architecture so uploads are reliable and never break.
 
-1. Correct the immediate signature bug
-- In both `src/pages/admin/setup/CloudinarySettingsTab.tsx` and `src/hooks/useCloudinaryUpload.ts`, replace the current signature generation.
-- Right now the code signs only `timestamp=...` but the request also sends `folder`, so Cloudinary expects the string to sign to include every signed parameter except `file`, `api_key`, and `signature`.
-- For the test request, the signature must be generated from:
-```text
-folder=_lovable_test&timestamp={timestamp}{api_secret}
-```
-- Use deterministic parameter sorting so future optional params do not break signatures again.
+## Plan: Google Drive Link Submission with Server-Side Validation
 
-2. Remove the leftover unsigned-preset dependency cleanly
-- The UI already removed the field, but the DB schema/types still require `upload_preset`.
-- Update the implementation so the app no longer depends on `upload_preset` anywhere in save/edit logic.
-- Add a follow-up migration plan to make `cloudinary_accounts.upload_preset` nullable or give it a safe default, otherwise future inserts/edits remain inconsistent.
+### Overview
+Add a guided Google Drive link submission flow for students with step-by-step instructions, client-side URL format validation, and a Supabase Edge Function that verifies the link's sharing permissions are set to "Anyone with the link" before accepting the submission.
 
-3. Stop exposing API secrets to all authenticated users
-- Current RLS allows any authenticated user to `SELECT` full rows from `cloudinary_accounts`, which includes `api_secret`.
-- Replace this with a safer design:
-  - admins/super_admins can read/write full account rows
-  - upload clients should not receive secrets directly
-- Best approach: move signed upload generation and connection testing into a Supabase Edge Function so secrets stay server-side.
+### How It Works
+1. Students see a visual guide with numbered steps on how to upload to Google Drive and share the link
+2. When they paste a Drive link, the system validates the URL format client-side
+3. On submit, an Edge Function checks if the link is publicly accessible by attempting to fetch file metadata via Google Drive's public export endpoint
+4. If the file is restricted, the submission is rejected with a clear error message
+5. Admin/instructor grading dialogs show the Drive link with a recognizable icon
 
-4. Refactor Cloudinary test flow
-- Change “Test Connection” to call a secure server-side endpoint/edge function that:
-  - reads account credentials from Supabase
-  - generates the correct signature
-  - performs the tiny upload
-  - returns success/failure + useful error text
-- Also delete the temporary test asset after a successful upload if possible, to avoid clutter.
+### Implementation
 
-5. Refactor upload flow for zero-break reliability
-- Move actual signed Cloudinary upload orchestration out of the browser and into a secure backend flow.
-- Preserve the current business logic:
-  - try primary active account first
-  - if it fails, try the next active account
-  - if all fail, upload to Supabase
-  - always store fallback metadata in `media_references`
-- Ensure the client receives both the delivery URL and fallback URL.
+#### 1. Create Edge Function: `validate-drive-link`
+**File: `supabase/functions/validate-drive-link/index.ts`**
 
-6. Fix broken-image prevention in rendering
-- `handleImgError` exists, but several places call it without a fallback URL.
-- Update media consumers to load fallback data from `media_references` where possible instead of relying only on raw `file_url`.
-- For `media_library`, add a reference to `media_references` or store `fallback_url` alongside the displayed asset so image recovery can actually happen.
+- Accept `{ url: string }` in the request body
+- Extract the Google Drive file ID from various URL formats (`/file/d/ID`, `id=ID`, `/open?id=ID`)
+- Attempt to fetch `https://drive.google.com/uc?export=download&id={fileId}` with `redirect: 'manual'`
+- If the response is a redirect to the actual file (status 302/303 to a content URL), the link is public -- return `{ valid: true }`
+- If the response redirects to a login/permission page, return `{ valid: false, error: "This Google Drive link is restricted. Please set sharing to 'Anyone with the link' and try again." }`
+- Include CORS headers and JWT auth check
 
-7. Tighten admin settings UX
-- Keep the advanced Cloudinary settings UI, but improve correctness:
-  - show masked secret values on edit
-  - validate cloud name/key/secret before save
-  - show a clear reason when test fails (invalid key, invalid secret, signature mismatch, network/CORS, quota issue)
-  - remove any wording that implies unsigned presets are required
+#### 2. Update `AssignmentSubmit.tsx` (Student Submission Page)
+- Replace the generic "File URL" input with a dedicated **Google Drive Link** section
+- Add a visual instruction card with 4 numbered steps:
+  1. Complete your assignment
+  2. Upload the file to Google Drive
+  3. Click 'Share' and set access to 'Anyone with the link'
+  4. Copy and paste the link below
+- Add client-side regex validation for Google Drive URL patterns
+- On submit, call `supabase.functions.invoke('validate-drive-link', { body: { url } })` before saving
+- Show specific error toast if link is restricted
+- Show a green checkmark when validation passes
 
-8. Required implementation sequence
-- Step A: fix signature generation in current browser code so the immediate error is gone
-- Step B: remove schema/app dependency on `upload_preset`
-- Step C: secure credentials via RLS + edge function
-- Step D: update test/upload flows to use the secure backend path
-- Step E: wire fallback-aware rendering into media views
+#### 3. Update `AssignmentTab.tsx` (Admin Grading View)
+- In the grade dialog, when `file_url` contains a Google Drive link, show it with a Drive icon and "Open in Google Drive" label
+- Display a small badge indicating "Google Drive" vs generic link
 
-Technical details
-- Current confirmed root cause:
-```text
-Request sends:
-folder=_lovable_test
-timestamp=1774502891
+#### 4. Update `InstructorAssignments.tsx` (Instructor Grading View)
+- Same Drive link display enhancement in the grading modal
 
-But code signs only:
-timestamp=1774502891
-```
-- Cloudinary therefore expects:
-```text
-folder=_lovable_test&timestamp=1774502891
-```
-before appending the API secret and hashing with SHA-1.
-- The current “Authenticated read cloudinary accounts” policy is also unsafe because it exposes `api_secret` to non-admin users.
-- The present fallback story is incomplete because `media_library.file_url` stores only the active URL, while some image renderers do not have access to `fallback_url`.
+### Files to Create/Edit
+- **Create**: `supabase/functions/validate-drive-link/index.ts`
+- **Edit**: `src/pages/assignment/AssignmentSubmit.tsx`
+- **Edit**: `src/pages/admin/course-management/AssignmentTab.tsx`
+- **Edit**: `src/pages/instructor/InstructorAssignments.tsx`
 
-Files to update
-- `src/pages/admin/setup/CloudinarySettingsTab.tsx`
-- `src/hooks/useCloudinaryUpload.ts`
-- `src/pages/admin/AdminMedia.tsx`
-- `src/components/instructor/MediaUploader.tsx`
-- `src/lib/cloudinaryUrl.ts`
-- `src/integrations/supabase/types.ts`
-- `supabase/migrations/20260326044647_bf2fdefd-c4b0-43ee-8bfe-df304d9efdb8.sql` plus a new corrective migration
-- likely a new edge function for secure Cloudinary test/upload signing
+### Technical Details
+- Google Drive file ID extraction regex: `/\/file\/d\/([a-zA-Z0-9_-]+)|[?&]id=([a-zA-Z0-9_-]+)/`
+- Public access check: HEAD/GET request to `https://drive.google.com/uc?export=download&id={ID}` -- a restricted file redirects to an accounts.google.com login page, while a public file redirects to a download URL or returns content directly
+- No Google API key is needed for this check since we're only verifying public accessibility
+- The edge function uses `redirect: 'manual'` to inspect the redirect location without following it
 
-Expected outcome
-- Test button succeeds with valid credentials
-- no more “Invalid Signature” error
-- no more unsigned preset requirement
-- no client-side secret exposure
-- Cloudinary-first uploads remain fast
-- Supabase fallback prevents broken images and latency issues when Cloudinary fails
