@@ -20,9 +20,14 @@ import { useWallet } from '@/hooks/useEnrollments';
 
 const Checkout = () => {
   const { items, getTotal, clearCart } = useCartStore();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const navigate = useNavigate();
-  const [formData, setFormData] = useState({ fullName: '', email: '', phone: '', district: '' });
+  const [formData, setFormData] = useState(() => ({
+    fullName: profile?.full_name || '',
+    email: user?.email || '',
+    phone: profile?.phone || '',
+    district: profile?.district || '',
+  }));
   const [couponCode, setCouponCode] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<any>(null);
   const [couponLoading, setCouponLoading] = useState(false);
@@ -378,7 +383,7 @@ const Checkout = () => {
                   <div className="space-y-2"><Label>Phone *</Label><Input value={formData.phone} onChange={(e) => update('phone', e.target.value)} required /></div>
                   <div className="space-y-2">
                     <Label>District</Label>
-                    <Select onValueChange={(v) => update('district', v)}>
+                    <Select value={formData.district} onValueChange={(v) => update('district', v)}>
                       <SelectTrigger><SelectValue placeholder="Select district" /></SelectTrigger>
                       <SelectContent>{BD_DISTRICTS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
                     </Select>
