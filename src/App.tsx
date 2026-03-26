@@ -67,6 +67,7 @@ const QuizPlayer = lazy(() => import("./pages/quiz/QuizPlayer"));
 const AssignmentSubmit = lazy(() => import("./pages/assignment/AssignmentSubmit"));
 const EbookCatalog = lazy(() => import("./pages/ebooks/EbookCatalog"));
 const EbookDetail = lazy(() => import("./pages/ebooks/EbookDetail"));
+const EbookReader = lazy(() => import("./pages/ebooks/EbookReader"));
 const PaymentSuccess = lazy(() => import("./pages/payment/PaymentSuccess"));
 const PaymentCancel = lazy(() => import("./pages/payment/PaymentCancel"));
 const DynamicPage = lazy(() => import("./pages/cms/DynamicPage"));
