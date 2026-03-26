@@ -7,7 +7,8 @@ interface CloudinaryAccount {
   id: string;
   nickname: string;
   cloud_name: string;
-  upload_preset: string;
+  api_key: string;
+  api_secret: string;
   is_primary: boolean;
   status: string;
 }
@@ -23,13 +24,12 @@ interface UploadResult {
 export function useCloudinaryUpload() {
   const [uploading, setUploading] = useState(false);
 
-  // Fetch active cloudinary accounts sorted by primary first
   const { data: accounts = [] } = useQuery({
     queryKey: ['cloudinary-accounts-active'],
     queryFn: async () => {
       const { data } = await supabase
         .from('cloudinary_accounts')
-        .select('id, nickname, cloud_name, upload_preset, is_primary, status')
+        .select('id, nickname, cloud_name, api_key, api_secret, is_primary, status')
         .eq('status', 'active')
         .order('is_primary', { ascending: false });
       return (data ?? []) as CloudinaryAccount[];
@@ -39,11 +39,10 @@ export function useCloudinaryUpload() {
 
   const isConfigured = accounts.length > 0;
 
-  const generateSignature = async (params: string, apiSecret: string): Promise<string> => {
-    const encoder = new TextEncoder();
-    const data = encoder.encode(params + apiSecret);
-    const hashBuffer = await crypto.subtle.digest('SHA-1', data);
-    return Array.from(new Uint8Array(hashBuffer))
+  const generateSha1 = async (message: string): Promise<string> => {
+    const buffer = new TextEncoder().encode(message);
+    const hash = await crypto.subtle.digest('SHA-1', buffer);
+    return Array.from(new Uint8Array(hash))
       .map((b) => b.toString(16).padStart(2, '0'))
       .join('');
   };
@@ -53,11 +52,12 @@ export function useCloudinaryUpload() {
     account: CloudinaryAccount
   ): Promise<{ url: string; publicId: string }> => {
     const timestamp = Math.round(Date.now() / 1000).toString();
-    const signature = await generateSignature(`timestamp=${timestamp}`, account.upload_preset);
+    // Cloudinary signed upload: SHA1("timestamp={ts}{api_secret}")
+    const signature = await generateSha1(`timestamp=${timestamp}${account.api_secret}`);
 
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('api_key', account.upload_preset.split('|||')[0] || '');
+    formData.append('api_key', account.api_key);
     formData.append('timestamp', timestamp);
     formData.append('signature', signature);
 
@@ -91,12 +91,10 @@ export function useCloudinaryUpload() {
   const upload = async (file: File): Promise<UploadResult> => {
     setUploading(true);
     try {
-      // Try each active Cloudinary account (primary first via sort)
       for (const account of accounts) {
         try {
           const { url, publicId } = await uploadToCloudinary(file, account);
 
-          // Parallel Supabase fallback (non-blocking)
           let fallbackUrl: string | undefined;
           try {
             fallbackUrl = await uploadToSupabase(file);
@@ -104,7 +102,6 @@ export function useCloudinaryUpload() {
             // fallback upload failed, not critical
           }
 
-          // Insert media_references row
           await supabase.from('media_references' as any).insert({
             url,
             public_id: publicId,
@@ -116,12 +113,10 @@ export function useCloudinaryUpload() {
 
           return { url, publicId, source: 'cloudinary', fallbackUrl, accountId: account.id };
         } catch {
-          // This account failed, try next
           continue;
         }
       }
 
-      // All Cloudinary accounts failed or none exist — Supabase fallback
       const url = await uploadToSupabase(file);
 
       await supabase.from('media_references' as any).insert({
