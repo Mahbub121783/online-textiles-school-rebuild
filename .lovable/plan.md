@@ -1,85 +1,169 @@
 
 
-## Plan: Curriculum Builder Redesign
+## Plan: Advanced In-App Notification System
 
-### Problems Identified
-1. **Topic title editing broken** — The `Input` is inside `CollapsibleTrigger`, so clicks toggle the collapsible instead of focusing the input. The `onClick stopPropagation` exists but the trigger wrapper still captures events.
-2. **No topic description** — `course_sections` table lacks a `description` column.
-3. **Lesson/Quiz/Assignment buttons create new items** — They should instead open a picker to search and select from existing library items, then link them to the topic.
-4. **No material upload option** on assignments within curriculum.
+### Overview
+Build a full notification infrastructure with a `notifications` database table, real-time subscriptions, a notification bell with dropdown in all three portals (Admin, Instructor, Student), a dedicated notifications page, and automatic notification triggers for key platform events.
 
-### Changes
+### 1. Database Migration
 
-#### 1. Database Migration
-Add `description` column to `course_sections`:
+**New table: `notifications`**
 ```sql
-ALTER TABLE public.course_sections
-  ADD COLUMN IF NOT EXISTS description text;
+CREATE TABLE public.notifications (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  type text NOT NULL,           -- 'course_published', 'lesson_locked', 'result_published', 'result_recalculated', 'material_uploaded', 'qa_answered', 'assignment_graded', 'quiz_graded', 'enrollment', 'announcement', 'system'
+  title text NOT NULL,
+  message text NOT NULL,
+  link text,                    -- clickable destination path e.g. '/courses/slug', '/quiz/id'
+  is_read boolean DEFAULT false,
+  metadata jsonb DEFAULT '{}'::jsonb,  -- extra context (course_id, quiz_id, etc.)
+  created_at timestamptz DEFAULT now()
+);
+
+ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
+
+CREATE INDEX idx_notifications_user_read ON public.notifications (user_id, is_read, created_at DESC);
+
+-- Users see own notifications
+CREATE POLICY "Users view own notifications" ON public.notifications
+  FOR SELECT TO authenticated USING (auth.uid() = user_id);
+
+-- Users can mark own as read
+CREATE POLICY "Users update own notifications" ON public.notifications
+  FOR UPDATE TO authenticated USING (auth.uid() = user_id);
+
+-- Admins/instructors/system can insert
+CREATE POLICY "Authorized insert notifications" ON public.notifications
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    has_role(auth.uid(), 'admin') OR
+    has_role(auth.uid(), 'super_admin') OR
+    has_role(auth.uid(), 'instructor') OR
+    auth.uid() = user_id
+  );
+
+-- Admins can delete
+CREATE POLICY "Admins delete notifications" ON public.notifications
+  FOR DELETE TO authenticated USING (
+    has_role(auth.uid(), 'admin') OR has_role(auth.uid(), 'super_admin')
+  );
 ```
 
-#### 2. Rewrite `CurriculumBuilder.tsx` — Fix Layout and Add Pickers
+### 2. New Hook: `src/hooks/useNotifications.ts`
 
-**Topic Header Fix:**
-- Separate the title editing area from the collapsible trigger. Use a dedicated header `div` with the title `Input` (editable inline with a pencil icon or direct edit), delete button, and a separate collapse toggle button. This prevents click conflicts.
-- Add a description `Textarea` below the title inside the collapsible content area, saving on blur.
+- Fetch notifications for current user via React Query (`queryKey: ['notifications']`)
+- Subscribe to Supabase Realtime on `notifications` table filtered by `user_id`
+- Expose: `notifications`, `unreadCount`, `markAsRead(id)`, `markAllRead()`, `deleteNotification(id)`
+- Auto-invalidate query on realtime insert
 
-**Replace "+ Lesson/Quiz/Assignment" Buttons with Picker Modals:**
-- When clicking "+ Lesson", open a **Lesson Picker** dialog that:
-  - Fetches all lessons from the library (`section_id IS NULL` or all)
-  - Shows a searchable list with title, type, duration
-  - On select, updates `lesson.section_id` to the current topic's ID (linking it)
-  - Also allows creating a new lesson via the existing LessonModal
+### 3. New Component: `src/components/layout/NotificationBell.tsx`
 
-- When clicking "+ Quiz", open a **Quiz Picker** dialog that:
-  - Fetches all quizzes (independent ones where `section_id IS NULL` or all)
-  - Searchable list with title, pass percentage
-  - On select, updates `quiz.section_id` to the current topic's ID
-  - Also allows creating new via QuizBuilderModal
+- Bell icon with unread count badge (red dot/number)
+- Click opens a dropdown/popover showing latest 10 notifications
+- Each notification: icon by type, title, relative time, unread indicator
+- Click on notification: mark as read + navigate to `notification.link`
+- "Mark all as read" button at top
+- "View all" link at bottom goes to `/dashboard/notifications` (or `/admin/notifications`, `/instructor/notifications`)
 
-- When clicking "+ Assignment", open an **Assignment Picker** dialog that:
-  - Same pattern as above for assignments
-  - On select, updates `assignment.section_id` to the current topic's ID
-  - Also allows creating new via AssignmentModal
+### 4. New Page: `src/pages/dashboard/NotificationsPage.tsx`
 
-**Add "+ Material" Button:**
-- Opens a material upload dialog where users can add PDFs, docs, slides as resources
-- Uses `MediaUploader` for file upload
-- Stores materials linked to the topic via the `lesson_materials` table or a new approach using a resources array on the section
+Full notification center with:
+- Filter tabs: All / Unread / by type
+- Notification cards with icon, title, message, timestamp, read status
+- Click navigates to destination
+- Bulk "Mark all read" and "Clear all" actions
+- Pagination or infinite scroll
 
-**Unlinking:**
-- When removing a lesson/quiz/assignment from a topic, set its `section_id` back to `NULL` (unlink, not delete), keeping it in the library.
+### 5. Integration Points
 
-#### 3. Picker Component (New: `src/components/instructor/ItemPickerModal.tsx`)
-A reusable search-and-select modal for lessons, quizzes, and assignments:
-- Props: `type` ('lesson' | 'quiz' | 'assignment'), `onSelect`, `onCreateNew`, `excludeIds`
-- Fetches items from respective table
-- Search input filters by title
-- Shows items as selectable cards/rows
-- "Create New" button at bottom triggers the creation modal
+**Add NotificationBell to:**
+- `Header.tsx` — next to cart icon (for logged-in users on public pages)
+- `DashboardLayout.tsx` header bar
+- `InstructorLayout.tsx` header bar  
+- `AdminLayout.tsx` header bar
 
-#### 4. Material Picker for Topics
-A new "+ Material" button in the action bar that opens a dialog to:
-- Upload files (PDF, DOCX, slides) via MediaUploader
-- Add external links
-- Store as entries in `lesson_materials` table with `material_type = 'resource'` or as JSONB on the section's `description` field — better to use a dedicated approach.
+**Add route:**
+- `/dashboard/notifications` in DashboardLayout routes
+- `/instructor/notifications` in InstructorLayout routes (same component)
+- `/admin/notifications` in AdminLayout routes (same component)
 
-Since the `course_sections` table now has a `description` column, and materials are more granular, we'll store topic-level materials in a simple JSONB column on `course_sections`:
-```sql
-ALTER TABLE public.course_sections
-  ADD COLUMN IF NOT EXISTS materials jsonb DEFAULT '[]'::jsonb;
+**Add to sidebars:**
+- `DashboardSidebar.tsx` — "Notifications" nav item with Bell icon + badge
+- `InstructorSidebar.tsx` — same
+- `AdminSidebar.tsx` — same in bottom items
+
+### 6. Notification Helper: `src/lib/notifications.ts`
+
+Utility function to create notifications from anywhere in the app:
+```typescript
+export async function createNotification(params: {
+  userId: string;
+  type: string;
+  title: string;
+  message: string;
+  link?: string;
+  metadata?: Record<string, any>;
+})
 ```
-Each material: `{ name, url, type }`.
 
-#### 5. Files to Create/Edit
+**Bulk variant** for broadcasting to multiple users (e.g., all enrolled students):
+```typescript
+export async function broadcastNotification(params: {
+  userIds: string[];
+  type: string;
+  title: string;
+  message: string;
+  link?: string;
+})
+```
 
-| Action | File | Purpose |
-|--------|------|---------|
-| Migration | SQL | Add `description` + `materials` to `course_sections` |
-| Create | `src/components/instructor/ItemPickerModal.tsx` | Reusable search/select picker |
-| Rewrite | `src/components/instructor/CurriculumBuilder.tsx` | Fix topic editing, add pickers, materials |
+### 7. Auto-Trigger Notifications (Integrated into existing flows)
 
-#### 6. Implementation Sequence
-1. Run migration (add `description` and `materials` columns to `course_sections`)
-2. Create `ItemPickerModal` component
-3. Rewrite `CurriculumBuilder` with fixed layout, description panel, picker buttons, material upload
+Add notification creation calls into existing mutation handlers across the app:
+
+| Event | Recipients | Type | Link |
+|-------|-----------|------|------|
+| Course published | All users with 'student' role | `course_published` | `/courses/{slug}` |
+| Lesson status changed to locked | Enrolled students | `lesson_locked` | `/learn/{courseSlug}/{lessonId}` |
+| Quiz graded / result published | Student | `result_published` | `/quiz/{quizId}` |
+| Gradebook recalculated | Student | `result_recalculated` | `/dashboard/quizzes` |
+| Material uploaded to lesson | Enrolled students | `material_uploaded` | `/learn/{courseSlug}/{lessonId}` |
+| Assignment graded | Student | `assignment_graded` | `/assignment/{assignmentId}` |
+| New enrollment | Instructor | `enrollment` | `/instructor/students` |
+| Admin announcement (via CommunicationsTab) | Target recipients | `announcement` | configurable |
+
+### 8. Realtime Integration
+
+Update `useRealtime.ts` to add notification table subscriptions in each realtime hook (admin, instructor, student) to invalidate `['notifications']` query key.
+
+### 9. Files to Create/Edit
+
+| Action | File |
+|--------|------|
+| Migration | SQL — `notifications` table + RLS + index |
+| Create | `src/hooks/useNotifications.ts` |
+| Create | `src/components/layout/NotificationBell.tsx` |
+| Create | `src/pages/dashboard/NotificationsPage.tsx` |
+| Create | `src/lib/notifications.ts` |
+| Edit | `src/components/layout/Header.tsx` — add bell |
+| Edit | `src/pages/dashboard/DashboardLayout.tsx` — add bell + route |
+| Edit | `src/pages/instructor/InstructorLayout.tsx` — add bell + route |
+| Edit | `src/pages/admin/AdminLayout.tsx` — add bell + route |
+| Edit | `src/components/layout/DashboardSidebar.tsx` — add nav item |
+| Edit | `src/components/layout/InstructorSidebar.tsx` — add nav item |
+| Edit | `src/components/layout/AdminSidebar.tsx` — add nav item |
+| Edit | `src/hooks/useRealtime.ts` — add notifications invalidation |
+| Edit | `src/App.tsx` — add notification routes |
+| Edit | `src/pages/admin/instructor-management/CommunicationsTab.tsx` — wire to real notifications |
+
+### 10. Implementation Sequence
+1. Run migration (create `notifications` table)
+2. Create `notifications.ts` helper + `useNotifications.ts` hook
+3. Create `NotificationBell.tsx` component
+4. Create `NotificationsPage.tsx`
+5. Integrate bell into all layouts and header
+6. Add routes and sidebar items
+7. Update realtime hooks
+8. Wire CommunicationsTab to insert real notifications
 
