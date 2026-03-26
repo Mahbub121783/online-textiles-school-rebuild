@@ -158,7 +158,7 @@ const QuizBuilder = ({ quizId, onBack }: Props) => {
 
   const saveQuizMutation = useMutation({
     mutationFn: async () => {
-      if (!quiz.title.trim() || !quiz.course_id) throw new Error('Title and course required');
+      if (!quiz.title.trim()) throw new Error('Title is required');
       const quizCount = await supabase.from('quizzes').select('id', { count: 'exact', head: true });
       const quizPayload: any = {
         title: quiz.title, course_id: quiz.course_id, description: quiz.description,
