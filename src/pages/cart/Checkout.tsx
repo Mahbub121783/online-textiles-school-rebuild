@@ -26,8 +26,10 @@ const Checkout = () => {
   const [couponCode, setCouponCode] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<any>(null);
   const [couponLoading, setCouponLoading] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState('uddoktapay');
+  const [paymentMethod, setPaymentMethod] = useState('manual');
+  const [manualSubMethod, setManualSubMethod] = useState('');
   const [transactionId, setTransactionId] = useState('');
+  const [senderNumber, setSenderNumber] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   // Fetch active payment gateways
