@@ -190,13 +190,13 @@ const Checkout = () => {
     setSubmitting(true);
 
     try {
-      const effectiveMethod = paymentMethod;
+      const effectiveMethod = isManualPayment ? `${manualSubMethod}_send_money` : paymentMethod;
       const orderId = crypto.randomUUID();
       const { error: orderError } = await supabase.from('orders').insert({
         id: orderId,
         user_id: user.id,
         total,
-        status: isSendMoneyMethod ? 'pending' : 'pending',
+        status: 'pending',
         payment_method: effectiveMethod,
         payment_reference: transactionId || null,
         coupon_code: appliedCoupon?.code || null,
