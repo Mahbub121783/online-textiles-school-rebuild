@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/hooks/useAuth';
 import { useCartStore } from '@/stores/cartStore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ShoppingCart, Search } from 'lucide-react';
+import { ShoppingCart, Search, BookOpen, CheckCircle } from 'lucide-react';
 import SEOHead from '@/components/SEOHead';
 import UtilityBar from '@/components/layout/UtilityBar';
 import Header from '@/components/layout/Header';
@@ -17,6 +18,7 @@ const EbookCatalog = () => {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { addItem, items } = useCartStore();
 
   const { data: categories = [] } = useQuery({
@@ -36,6 +38,21 @@ const EbookCatalog = () => {
         .eq('is_published', true)
         .order('created_at', { ascending: false });
       return data ?? [];
+    },
+  });
+
+  // Fetch purchased ebook IDs
+  const { data: purchasedEbookIds = new Set<string>() } = useQuery({
+    queryKey: ['purchased-ebooks-set', user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('order_items')
+        .select('item_id, orders!inner(user_id, status)')
+        .eq('item_type', 'ebook')
+        .eq('orders.user_id', user!.id)
+        .eq('orders.status', 'completed');
+      return new Set((data ?? []).map((d: any) => d.item_id));
     },
   });
 
@@ -112,6 +129,7 @@ const EbookCatalog = () => {
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
               {filtered.map((ebook: any) => {
+                const isPurchased = purchasedEbookIds instanceof Set && purchasedEbookIds.has(ebook.id);
                 const inCart = items.some((i) => i.id === ebook.id);
                 const price = ebook.discount_price ?? ebook.price;
                 return (
@@ -125,7 +143,12 @@ const EbookCatalog = () => {
                         alt={ebook.title}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                       />
-                      {ebook.discount_price && (
+                      {isPurchased && (
+                        <div className="absolute top-2 right-2 bg-green-600 text-white text-xs px-2 py-0.5 rounded-full font-bold flex items-center gap-1">
+                          <CheckCircle className="h-3 w-3" /> Owned
+                        </div>
+                      )}
+                      {!isPurchased && ebook.discount_price && (
                         <div className="absolute top-2 right-2 bg-accent text-accent-foreground text-xs px-2 py-0.5 rounded-full font-bold">
                           Sale
                         </div>
@@ -140,21 +163,36 @@ const EbookCatalog = () => {
                       </h3>
                       <p className="text-xs text-muted-foreground mb-2">{ebook.author}</p>
                       <div className="flex items-center justify-between">
-                        <div>
-                          <span className="font-heading font-bold text-sm">৳{price}</span>
-                          {ebook.discount_price && (
-                            <span className="text-xs text-muted-foreground line-through ml-1">৳{ebook.price}</span>
-                          )}
-                        </div>
-                        <Button
-                          size="icon"
-                          variant={inCart ? 'secondary' : 'default'}
-                          className="h-8 w-8"
-                          onClick={() => !inCart && handleAddToCart(ebook)}
-                          disabled={inCart}
-                        >
-                          <ShoppingCart className="h-3.5 w-3.5" />
-                        </Button>
+                        {isPurchased ? (
+                          <>
+                            <span className="text-xs text-green-600 font-semibold">✓ Purchased</span>
+                            <Button
+                              size="icon"
+                              className="h-8 w-8 bg-accent hover:bg-accent/90 text-accent-foreground"
+                              onClick={() => navigate(`/read/${ebook.id}`)}
+                            >
+                              <BookOpen className="h-3.5 w-3.5" />
+                            </Button>
+                          </>
+                        ) : (
+                          <>
+                            <div>
+                              <span className="font-heading font-bold text-sm">৳{price}</span>
+                              {ebook.discount_price && (
+                                <span className="text-xs text-muted-foreground line-through ml-1">৳{ebook.price}</span>
+                              )}
+                            </div>
+                            <Button
+                              size="icon"
+                              variant={inCart ? 'secondary' : 'default'}
+                              className="h-8 w-8"
+                              onClick={() => !inCart && handleAddToCart(ebook)}
+                              disabled={inCart}
+                            >
+                              <ShoppingCart className="h-3.5 w-3.5" />
+                            </Button>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>

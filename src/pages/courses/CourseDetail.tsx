@@ -452,6 +452,28 @@ const CourseDetail = () => {
           </div>
         </div>
       </main>
+      {/* Fixed mobile action bar for enrolled users */}
+      {isEnrolled && (
+        <div className="fixed bottom-14 left-0 right-0 z-40 lg:hidden bg-card border-t shadow-lg px-4 py-3">
+          <div className="flex items-center gap-3">
+            <div className="flex-1 min-w-0">
+              <p className="text-xs text-muted-foreground truncate">{completedIds.size}/{allLessons.length} lessons done</p>
+              <div className="h-1.5 bg-muted rounded-full overflow-hidden mt-1">
+                <div className="h-full bg-primary rounded-full" style={{ width: `${allLessons.length > 0 ? (completedIds.size / allLessons.length) * 100 : 0}%` }} />
+              </div>
+            </div>
+            <Button
+              className="shrink-0 bg-accent hover:bg-accent/90 text-accent-foreground font-semibold"
+              onClick={() => {
+                if (nextLesson) navigate(`/learn/${course.slug}/${nextLesson.id}`);
+              }}
+            >
+              <Play className="h-4 w-4 mr-1" />
+              {completedIds.size > 0 ? 'Continue' : 'Start'}
+            </Button>
+          </div>
+        </div>
+      )}
       <Footer />
       <BottomNav />
     </div>
