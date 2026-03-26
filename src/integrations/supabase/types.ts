@@ -534,6 +534,47 @@ export type Database = {
           },
         ]
       }
+      discussions: {
+        Row: {
+          content: string
+          course_id: string
+          created_at: string | null
+          id: string
+          is_answered: boolean | null
+          lesson_id: string | null
+          parent_id: string | null
+          user_id: string
+        }
+        Insert: {
+          content: string
+          course_id: string
+          created_at?: string | null
+          id?: string
+          is_answered?: boolean | null
+          lesson_id?: string | null
+          parent_id?: string | null
+          user_id: string
+        }
+        Update: {
+          content?: string
+          course_id?: string
+          created_at?: string | null
+          id?: string
+          is_answered?: boolean | null
+          lesson_id?: string | null
+          parent_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "discussions_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "discussions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ebooks: {
         Row: {
           author: string | null
