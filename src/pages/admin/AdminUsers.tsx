@@ -13,6 +13,8 @@ import { toast } from 'sonner';
 import { Search, Shield, ShieldOff, UserCheck, UserX, UserCog, CreditCard } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Constants } from '@/integrations/supabase/types';
+import { Progress } from '@/components/ui/progress';
+import { Constants } from '@/integrations/supabase/types';
 
 const ALL_ROLES = Constants.public.Enums.app_role;
 
