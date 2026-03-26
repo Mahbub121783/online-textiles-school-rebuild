@@ -33,8 +33,6 @@ const AdminMedia = () => {
 
   const deleteMutation = useMutation({
     mutationFn: async (item: any) => {
-      const path = item.file_url.split('/media/')[1];
-      if (path) await supabase.storage.from('media').remove([path]);
       await supabase.from('media_library').delete().eq('id', item.id);
     },
     onSuccess: () => {

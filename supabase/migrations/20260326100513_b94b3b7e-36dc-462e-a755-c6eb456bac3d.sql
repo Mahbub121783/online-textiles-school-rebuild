@@ -1,0 +1,1 @@
+ALTER TABLE public.cloudinary_accounts ADD COLUMN file_category text NOT NULL DEFAULT 'images';

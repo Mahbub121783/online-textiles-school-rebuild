@@ -6,12 +6,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast } from 'sonner';
 import {
   Cloud, Plus, Pencil, Trash2, Loader2, CheckCircle2, AlertCircle, Wifi, Shield, HardDrive,
+  Image as ImageIcon, FileText, Video, AlertTriangle,
 } from 'lucide-react';
 
 interface CloudinaryAccount {
@@ -24,7 +26,14 @@ interface CloudinaryAccount {
   status: string;
   usage_pct: number;
   created_at: string;
+  file_category: string;
 }
+
+const CATEGORIES = [
+  { value: 'images', label: 'Images', icon: ImageIcon, desc: 'SVG, WebP, JPG, PNG, GIF, TIFF' },
+  { value: 'documents', label: 'Documents & Graphics', icon: FileText, desc: 'PDF, PPTX, DOC, AI' },
+  { value: 'video', label: 'Video', icon: Video, desc: 'MP4, AVI, MOV, MKV, WebM' },
+];
 
 const emptyForm = {
   nickname: '',
@@ -32,6 +41,7 @@ const emptyForm = {
   api_key: '',
   api_secret: '',
   is_primary: false,
+  file_category: 'images',
 };
 
 const CloudinarySettingsTab = () => {
@@ -46,7 +56,7 @@ const CloudinarySettingsTab = () => {
     queryFn: async () => {
       const { data } = await supabase
         .from('cloudinary_accounts')
-        .select('id, nickname, cloud_name, api_key, is_primary, status, usage_pct, created_at')
+        .select('id, nickname, cloud_name, api_key, is_primary, status, usage_pct, created_at, file_category')
         .order('is_primary', { ascending: false })
         .order('created_at', { ascending: true });
       return (data ?? []) as CloudinaryAccount[];
@@ -54,6 +64,12 @@ const CloudinarySettingsTab = () => {
   });
 
   const primaryAccount = accounts.find((a) => a.is_primary);
+
+  // Check category coverage
+  const coveredCategories = new Set(
+    accounts.filter((a) => a.status === 'active').map((a) => a.file_category)
+  );
+  const missingCategories = CATEGORIES.filter((c) => !coveredCategories.has(c.value));
 
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -71,11 +87,11 @@ const CloudinarySettingsTab = () => {
         api_secret: form.api_secret.trim(),
         upload_preset: '_unused',
         is_primary: form.is_primary,
+        file_category: form.file_category,
         updated_at: new Date().toISOString(),
       };
 
       if (editingId) {
-        // If secret not changed (empty), don't overwrite
         if (!form.api_secret.trim()) delete payload.api_secret;
         const { error } = await supabase
           .from('cloudinary_accounts')
@@ -117,10 +133,8 @@ const CloudinarySettingsTab = () => {
       const { data, error } = await supabase.functions.invoke('cloudinary-proxy', {
         body: { action: 'test', account_id: account.id },
       });
-
       if (error) throw new Error(error.message);
       if (!data?.success) throw new Error(data?.error || 'Test failed');
-
       queryClient.invalidateQueries({ queryKey: ['cloudinary-accounts'] });
       toast.success('Connection Verified — Credentials are valid.');
     } catch (err: any) {
@@ -131,11 +145,7 @@ const CloudinarySettingsTab = () => {
     }
   };
 
-  const openAdd = () => {
-    setEditingId(null);
-    setForm(emptyForm);
-    setModalOpen(true);
-  };
+  const openAdd = () => { setEditingId(null); setForm(emptyForm); setModalOpen(true); };
 
   const openEdit = (account: CloudinaryAccount) => {
     setEditingId(account.id);
@@ -143,17 +153,14 @@ const CloudinarySettingsTab = () => {
       nickname: account.nickname,
       cloud_name: account.cloud_name,
       api_key: account.api_key,
-      api_secret: '', // Don't pre-fill secret for security
+      api_secret: '',
       is_primary: account.is_primary,
+      file_category: account.file_category || 'images',
     });
     setModalOpen(true);
   };
 
-  const closeModal = () => {
-    setModalOpen(false);
-    setEditingId(null);
-    setForm(emptyForm);
-  };
+  const closeModal = () => { setModalOpen(false); setEditingId(null); setForm(emptyForm); };
 
   const statusBadge = (status: string) => {
     if (status === 'active')
@@ -163,10 +170,40 @@ const CloudinarySettingsTab = () => {
     return <Badge variant="destructive">Error</Badge>;
   };
 
+  const categoryBadge = (cat: string) => {
+    const cfg = CATEGORIES.find((c) => c.value === cat);
+    if (!cfg) return null;
+    const Icon = cfg.icon;
+    return (
+      <Badge variant="outline" className="gap-1 text-xs">
+        <Icon className="h-3 w-3" /> {cfg.label}
+      </Badge>
+    );
+  };
+
   if (isLoading) return <p className="text-muted-foreground py-8 text-center">Loading accounts...</p>;
 
   return (
     <div className="space-y-6 max-w-4xl">
+      {/* Category coverage warning */}
+      {missingCategories.length > 0 && accounts.length > 0 && (
+        <Card className="border-warning/50 bg-warning/5">
+          <CardContent className="pt-4 pb-3">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="h-5 w-5 text-warning shrink-0 mt-0.5" />
+              <div className="text-sm">
+                <p className="font-medium text-foreground">Missing Category Coverage</p>
+                <p className="text-muted-foreground mt-1">
+                  No active account assigned for:{' '}
+                  {missingCategories.map((c) => c.label).join(', ')}.
+                  Uploads of these types will fall back to any available account.
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <Card className="bg-secondary/30 border-border/50">
         <CardHeader className="flex flex-row items-center justify-between pb-4">
           <div>
@@ -177,7 +214,7 @@ const CloudinarySettingsTab = () => {
             <CardDescription>Manage your Cloudinary CDN accounts for media delivery</CardDescription>
           </div>
           <Button onClick={openAdd} className="bg-accent hover:bg-accent-hover text-accent-foreground">
-            <Plus className="h-4 w-4 mr-2" /> Add Cloudinary Account
+            <Plus className="h-4 w-4 mr-2" /> Add Account
           </Button>
         </CardHeader>
         <CardContent>
@@ -194,6 +231,7 @@ const CloudinarySettingsTab = () => {
                   <TableRow className="bg-muted/50">
                     <TableHead>Nickname</TableHead>
                     <TableHead>Cloud Name</TableHead>
+                    <TableHead>Category</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Primary</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
@@ -206,6 +244,7 @@ const CloudinarySettingsTab = () => {
                       <TableCell className="font-mono text-sm text-muted-foreground">
                         {account.cloud_name}
                       </TableCell>
+                      <TableCell>{categoryBadge(account.file_category)}</TableCell>
                       <TableCell>{statusBadge(account.status)}</TableCell>
                       <TableCell>
                         {account.is_primary && (
@@ -216,29 +255,14 @@ const CloudinarySettingsTab = () => {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleTest(account)}
-                            disabled={testingId === account.id}
-                          >
-                            {testingId === account.id ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <Wifi className="h-4 w-4" />
-                            )}
+                          <Button variant="ghost" size="sm" onClick={() => handleTest(account)} disabled={testingId === account.id}>
+                            {testingId === account.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wifi className="h-4 w-4" />}
                             <span className="ml-1.5 hidden sm:inline">Test</span>
                           </Button>
                           <Button variant="ghost" size="sm" onClick={() => openEdit(account)}>
                             <Pencil className="h-4 w-4" />
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-destructive hover:text-destructive"
-                            onClick={() => deleteMutation.mutate(account.id)}
-                            disabled={deleteMutation.isPending}
-                          >
+                          <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => deleteMutation.mutate(account.id)} disabled={deleteMutation.isPending}>
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
@@ -299,11 +323,11 @@ const CloudinarySettingsTab = () => {
           <div className="flex items-start gap-3">
             <AlertCircle className="h-5 w-5 text-muted-foreground shrink-0 mt-0.5" />
             <div className="text-sm text-muted-foreground space-y-1">
-              <p className="font-medium text-foreground">Zero-Break Fallback Architecture</p>
+              <p className="font-medium text-foreground">Category-Based Routing</p>
               <p>
-                Every upload stores a parallel copy in Supabase Storage. If Cloudinary is unreachable or an account
-                reaches capacity, the system auto-rotates to the next active account — or falls back to Supabase so
-                uploads never fail.
+                Uploads are automatically routed to the correct Cloudinary account based on file type.
+                Images go to image accounts, documents to document accounts, and videos to video accounts.
+                If no account is configured for a category, the system falls back to any available active account.
               </p>
             </div>
           </div>
@@ -318,58 +342,50 @@ const CloudinarySettingsTab = () => {
           <div className="space-y-4 pt-2">
             <div className="space-y-2">
               <Label>Account Nickname *</Label>
-              <Input
-                value={form.nickname}
-                onChange={(e) => setForm({ ...form, nickname: e.target.value })}
-                placeholder='e.g. "Main Media", "Video Backup 1"'
-              />
+              <Input value={form.nickname} onChange={(e) => setForm({ ...form, nickname: e.target.value })} placeholder='e.g. "Main Media", "Video Backup 1"' />
             </div>
             <div className="space-y-2">
               <Label>Cloud Name *</Label>
-              <Input
-                value={form.cloud_name}
-                onChange={(e) => setForm({ ...form, cloud_name: e.target.value })}
-                placeholder="e.g. my-cloud-name"
-              />
+              <Input value={form.cloud_name} onChange={(e) => setForm({ ...form, cloud_name: e.target.value })} placeholder="e.g. my-cloud-name" />
+            </div>
+            <div className="space-y-2">
+              <Label>File Category *</Label>
+              <Select value={form.file_category} onValueChange={(v) => setForm({ ...form, file_category: v })}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CATEGORIES.map((c) => (
+                    <SelectItem key={c.value} value={c.value}>
+                      <span className="flex items-center gap-2">
+                        <c.icon className="h-4 w-4" />
+                        {c.label}
+                        <span className="text-muted-foreground text-xs ml-1">({c.desc})</span>
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-2">
               <Label>API Key *</Label>
-              <Input
-                value={form.api_key}
-                onChange={(e) => setForm({ ...form, api_key: e.target.value })}
-                placeholder="••••••••••••••"
-                type="password"
-              />
+              <Input value={form.api_key} onChange={(e) => setForm({ ...form, api_key: e.target.value })} placeholder="••••••••••••••" type="password" />
             </div>
             <div className="space-y-2">
               <Label>API Secret *{editingId ? ' (leave blank to keep current)' : ''}</Label>
-              <Input
-                value={form.api_secret}
-                onChange={(e) => setForm({ ...form, api_secret: e.target.value })}
-                placeholder={editingId ? 'Leave blank to keep current secret' : '••••••••••••••••••••'}
-                type="password"
-              />
+              <Input value={form.api_secret} onChange={(e) => setForm({ ...form, api_secret: e.target.value })} placeholder={editingId ? 'Leave blank to keep current secret' : '••••••••••••••••••••'} type="password" />
             </div>
             <div className="flex items-center justify-between rounded-lg border p-3">
               <div>
                 <p className="text-sm font-medium">Set as Primary Destination</p>
                 <p className="text-xs text-muted-foreground">All uploads will route here first</p>
               </div>
-              <Switch
-                checked={form.is_primary}
-                onCheckedChange={(checked) => setForm({ ...form, is_primary: checked })}
-              />
+              <Switch checked={form.is_primary} onCheckedChange={(checked) => setForm({ ...form, is_primary: checked })} />
             </div>
             <Button
               className="w-full bg-primary hover:bg-primary-light text-primary-foreground"
               onClick={() => saveMutation.mutate()}
-              disabled={
-                saveMutation.isPending ||
-                !form.nickname ||
-                !form.cloud_name ||
-                !form.api_key ||
-                (!editingId && !form.api_secret)
-              }
+              disabled={saveMutation.isPending || !form.nickname || !form.cloud_name || !form.api_key || (!editingId && !form.api_secret)}
             >
               {saveMutation.isPending ? (
                 <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Saving...</>
