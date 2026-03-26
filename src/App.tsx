@@ -156,6 +156,7 @@ const App = () => (
                   <Route path="setup/:tab" element={<AdminSetup />} />
                   <Route path="payment" element={<AdminPayment />} />
                   <Route path="payment/:tab" element={<AdminPayment />} />
+                  <Route path="orders" element={<AdminOrders />} />
                   <Route path="ebooks" element={<AdminEbooks />} />
                   <Route path="coupons" element={<AdminCoupons />} />
                   <Route path="wallets" element={<AdminWallets />} />
