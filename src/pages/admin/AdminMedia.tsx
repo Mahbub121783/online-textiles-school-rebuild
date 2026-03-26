@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useCloudinaryUpload } from '@/hooks/useCloudinaryUpload';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
-import { Upload, Search, Trash2, Copy, Grid, List, Image as ImageIcon, File } from 'lucide-react';
+import { Upload as UploadIcon, Search, Trash2, Copy, Grid, List, Image as ImageIcon, File } from 'lucide-react';
 
 const AdminMedia = () => {
   const [search, setSearch] = useState('');
@@ -16,6 +17,7 @@ const AdminMedia = () => {
   const [uploading, setUploading] = useState(false);
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const { upload: cloudinaryUpload, isConfigured: cloudinaryConfigured } = useCloudinaryUpload();
 
   const { data: media = [], isLoading } = useQuery({
     queryKey: ['admin-media'],
@@ -48,21 +50,30 @@ const AdminMedia = () => {
     setUploading(true);
 
     for (const file of Array.from(files)) {
-      const ext = file.name.split('.').pop();
-      const path = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+      try {
+        let publicUrl: string;
+        if (cloudinaryConfigured) {
+          const result = await cloudinaryUpload(file);
+          publicUrl = result.url;
+        } else {
+          const ext = file.name.split('.').pop();
+          const path = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+          const { error: uploadError } = await supabase.storage.from('media').upload(path, file);
+          if (uploadError) { toast.error(`Failed to upload ${file.name}`); continue; }
+          const { data } = supabase.storage.from('media').getPublicUrl(path);
+          publicUrl = data.publicUrl;
+        }
 
-      const { error: uploadError } = await supabase.storage.from('media').upload(path, file);
-      if (uploadError) { toast.error(`Failed to upload ${file.name}`); continue; }
-
-      const { data: { publicUrl } } = supabase.storage.from('media').getPublicUrl(path);
-
-      await supabase.from('media_library' as any).insert({
-        file_url: publicUrl,
-        file_name: file.name,
-        file_type: file.type,
-        file_size: file.size,
-        uploaded_by: user?.id,
-      });
+        await supabase.from('media_library' as any).insert({
+          file_url: publicUrl,
+          file_name: file.name,
+          file_type: file.type,
+          file_size: file.size,
+          uploaded_by: user?.id,
+        });
+      } catch {
+        toast.error(`Failed to upload ${file.name}`);
+      }
     }
 
     queryClient.invalidateQueries({ queryKey: ['admin-media'] });
@@ -96,7 +107,7 @@ const AdminMedia = () => {
           <label>
             <input type="file" multiple accept="image/*,video/*,.pdf,.doc,.docx" className="hidden" onChange={handleUpload} />
             <Button asChild disabled={uploading}>
-              <span><Upload className="h-4 w-4 mr-2" />{uploading ? 'Uploading...' : 'Upload Files'}</span>
+              <span><UploadIcon className="h-4 w-4 mr-2" />{uploading ? 'Uploading...' : 'Upload Files'}</span>
             </Button>
           </label>
         </div>
