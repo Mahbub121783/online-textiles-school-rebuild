@@ -264,7 +264,7 @@ export type Database = {
           nickname: string
           status?: string | null
           updated_at?: string | null
-          upload_preset: string
+          upload_preset?: string
           usage_pct?: number | null
         }
         Update: {
