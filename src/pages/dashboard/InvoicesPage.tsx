@@ -87,7 +87,7 @@ const InvoicesPage = () => {
     try {
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
       const w = doc.internal.pageSize.getWidth();
-      const siteName = settings?.site_name || 'Online Textile School';
+      const sName = siteName;
       const items = getOrderItems(inv.order_id);
 
       let y = 20;
