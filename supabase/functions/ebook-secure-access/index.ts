@@ -93,9 +93,11 @@ Deno.serve(async (req) => {
         );
       }
 
-      await adminClient
-        .rpc("increment_ebook_download", { _ebook_id: ebook_id })
-        .catch(() => {});
+      try {
+        await adminClient.rpc("increment_ebook_download", { _ebook_id: ebook_id });
+      } catch (_) {
+        // non-critical, ignore
+      }
 
       return new Response(
         JSON.stringify({ token: newToken, expires_at: expiresAt }),
