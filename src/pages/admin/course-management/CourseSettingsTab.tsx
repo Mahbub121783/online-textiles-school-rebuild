@@ -225,6 +225,38 @@ const CourseSettingsTab = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Assign Certificate Dialog */}
+      <Dialog open={certDialog.open} onOpenChange={o => setCertDialog({ ...certDialog, open: o })}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Assign Certificate Template</DialogTitle>
+            <DialogDescription>Select a certificate template for this course.</DialogDescription>
+          </DialogHeader>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input placeholder="Search templates..." value={certSearchTerm} onChange={e => setCertSearchTerm(e.target.value)} className="pl-9" />
+          </div>
+          <div className="max-h-60 overflow-y-auto space-y-1">
+            <button className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-muted/50 transition-colors text-left" onClick={() => assignCert.mutate({ courseId: certDialog.courseId, templateId: null })}>
+              <span className="text-sm text-muted-foreground">No certificate</span>
+            </button>
+            {certTemplates.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">No templates found.</p>
+            ) : certTemplates.map((t: any) => (
+              <button key={t.id} className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-muted/50 transition-colors text-left" onClick={() => assignCert.mutate({ courseId: certDialog.courseId, templateId: t.id })}>
+                <div className="w-12 h-8 rounded bg-muted overflow-hidden shrink-0 border">
+                  {t.background_url ? <img src={t.background_url} alt="" className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center"><Award className="h-4 w-4 text-muted-foreground" /></div>}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <span className="text-sm font-medium block truncate">{t.name}</span>
+                  <span className="text-[10px] text-muted-foreground">{t.download_rule === 'gradebook_pass' ? `Score ≥ ${t.min_score_pct}%` : t.download_rule === 'course_complete' ? 'Course Complete' : 'Anytime'}</span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
