@@ -20,7 +20,6 @@ interface CloudinaryAccount {
   cloud_name: string;
   api_key: string;
   api_secret: string;
-  upload_preset: string;
   is_primary: boolean;
   status: string;
   usage_pct: number;
@@ -47,7 +46,7 @@ const CloudinarySettingsTab = () => {
     queryFn: async () => {
       const { data } = await supabase
         .from('cloudinary_accounts')
-        .select('*')
+        .select('id, nickname, cloud_name, api_key, is_primary, status, usage_pct, created_at')
         .order('is_primary', { ascending: false })
         .order('created_at', { ascending: true });
       return (data ?? []) as CloudinaryAccount[];
@@ -56,37 +55,37 @@ const CloudinarySettingsTab = () => {
 
   const primaryAccount = accounts.find((a) => a.is_primary);
 
-  // Save / Update
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (form.is_primary) {
-        // Unset other primaries
         await supabase
           .from('cloudinary_accounts')
           .update({ is_primary: false } as any)
           .neq('id', editingId ?? '00000000-0000-0000-0000-000000000000');
       }
 
-      const payload = {
+      const payload: any = {
         nickname: form.nickname.trim(),
         cloud_name: form.cloud_name.trim(),
         api_key: form.api_key.trim(),
         api_secret: form.api_secret.trim(),
-        upload_preset: 'ml_default',
+        upload_preset: '_unused',
         is_primary: form.is_primary,
         updated_at: new Date().toISOString(),
       };
 
       if (editingId) {
+        // If secret not changed (empty), don't overwrite
+        if (!form.api_secret.trim()) delete payload.api_secret;
         const { error } = await supabase
           .from('cloudinary_accounts')
-          .update(payload as any)
+          .update(payload)
           .eq('id', editingId);
         if (error) throw error;
       } else {
         const { error } = await supabase
           .from('cloudinary_accounts')
-          .insert({ ...payload, status: 'active', usage_pct: 0 } as any);
+          .insert({ ...payload, status: 'active', usage_pct: 0 });
         if (error) throw error;
       }
     },
@@ -112,62 +111,19 @@ const CloudinarySettingsTab = () => {
     onError: () => toast.error('Failed to delete'),
   });
 
-  const generateSha1 = async (message: string): Promise<string> => {
-    const buffer = new TextEncoder().encode(message);
-    const hash = await crypto.subtle.digest('SHA-1', buffer);
-    return Array.from(new Uint8Array(hash))
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
-  };
-
   const handleTest = async (account: CloudinaryAccount) => {
     setTestingId(account.id);
     try {
-      // Use the Upload API with a tiny 1x1 transparent PNG to verify credentials (CORS-friendly)
-      const timestamp = Math.round(Date.now() / 1000).toString();
-      const signature = await generateSha1(`timestamp=${timestamp}${account.api_secret}`);
+      const { data, error } = await supabase.functions.invoke('cloudinary-proxy', {
+        body: { action: 'test', account_id: account.id },
+      });
 
-      // Tiny 1x1 transparent PNG as a real File to avoid base64 decoding issues
-      const tinyPngBytes = Uint8Array.from([
-        137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82,
-        0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196,
-        137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156, 99, 248, 255, 255, 63,
-        0, 5, 254, 2, 254, 167, 53, 129, 132, 0, 0, 0, 0, 73, 69, 78, 68,
-        174, 66, 96, 130,
-      ]);
-      const tinyPngFile = new File([tinyPngBytes], 'cloudinary-test.png', { type: 'image/png' });
+      if (error) throw new Error(error.message);
+      if (!data?.success) throw new Error(data?.error || 'Test failed');
 
-      const formData = new FormData();
-      formData.append('file', tinyPngFile);
-      formData.append('api_key', account.api_key);
-      formData.append('timestamp', timestamp);
-      formData.append('signature', signature);
-      formData.append('folder', '_lovable_test');
-
-      const res = await fetch(
-        `https://api.cloudinary.com/v1_1/${account.cloud_name}/image/upload`,
-        { method: 'POST', body: formData }
-      );
-
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err?.error?.message || 'Upload test failed');
-      }
-
-      // Update status to active
-      if (account.status !== 'active') {
-        await supabase
-          .from('cloudinary_accounts')
-          .update({ status: 'active' } as any)
-          .eq('id', account.id);
-      }
       queryClient.invalidateQueries({ queryKey: ['cloudinary-accounts'] });
-      toast.success('Connection Verified — API limits healthy.');
+      toast.success('Connection Verified — Credentials are valid.');
     } catch (err: any) {
-      await supabase
-        .from('cloudinary_accounts')
-        .update({ status: 'error' } as any)
-        .eq('id', account.id);
       queryClient.invalidateQueries({ queryKey: ['cloudinary-accounts'] });
       toast.error(`Connection failed: ${err.message || 'Check credentials.'}`);
     } finally {
@@ -187,7 +143,7 @@ const CloudinarySettingsTab = () => {
       nickname: account.nickname,
       cloud_name: account.cloud_name,
       api_key: account.api_key,
-      api_secret: account.api_secret,
+      api_secret: '', // Don't pre-fill secret for security
       is_primary: account.is_primary,
     });
     setModalOpen(true);
@@ -211,7 +167,6 @@ const CloudinarySettingsTab = () => {
 
   return (
     <div className="space-y-6 max-w-4xl">
-      {/* Account Roster */}
       <Card className="bg-secondary/30 border-border/50">
         <CardHeader className="flex flex-row items-center justify-between pb-4">
           <div>
@@ -297,7 +252,6 @@ const CloudinarySettingsTab = () => {
         </CardContent>
       </Card>
 
-      {/* Status Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="border-border/50">
           <CardContent className="pt-5 pb-4">
@@ -340,7 +294,6 @@ const CloudinarySettingsTab = () => {
         </Card>
       </div>
 
-      {/* Fallback Info */}
       <Card className="border-border/50 bg-muted/20">
         <CardContent className="pt-5 pb-4">
           <div className="flex items-start gap-3">
@@ -357,7 +310,6 @@ const CloudinarySettingsTab = () => {
         </CardContent>
       </Card>
 
-      {/* Add/Edit Modal */}
       <Dialog open={modalOpen} onOpenChange={(o) => !o && closeModal()}>
         <DialogContent className="max-w-md">
           <DialogHeader>
@@ -390,11 +342,11 @@ const CloudinarySettingsTab = () => {
               />
             </div>
             <div className="space-y-2">
-              <Label>API Secret *</Label>
+              <Label>API Secret *{editingId ? ' (leave blank to keep current)' : ''}</Label>
               <Input
                 value={form.api_secret}
                 onChange={(e) => setForm({ ...form, api_secret: e.target.value })}
-                placeholder="••••••••••••••••••••"
+                placeholder={editingId ? 'Leave blank to keep current secret' : '••••••••••••••••••••'}
                 type="password"
               />
             </div>
@@ -411,7 +363,13 @@ const CloudinarySettingsTab = () => {
             <Button
               className="w-full bg-primary hover:bg-primary-light text-primary-foreground"
               onClick={() => saveMutation.mutate()}
-              disabled={saveMutation.isPending || !form.nickname || !form.cloud_name || !form.api_key || !form.api_secret}
+              disabled={
+                saveMutation.isPending ||
+                !form.nickname ||
+                !form.cloud_name ||
+                !form.api_key ||
+                (!editingId && !form.api_secret)
+              }
             >
               {saveMutation.isPending ? (
                 <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Saving...</>
