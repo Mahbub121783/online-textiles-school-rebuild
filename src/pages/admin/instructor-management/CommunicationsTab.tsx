@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Send, GraduationCap } from 'lucide-react';
+import { createNotification, broadcastNotification, notifyAllStudents } from '@/lib/notifications';
 
 const CommunicationsTab = () => {
   const { toast } = useToast();
