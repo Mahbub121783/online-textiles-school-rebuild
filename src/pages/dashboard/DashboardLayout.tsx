@@ -4,6 +4,7 @@ import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { DashboardSidebar } from '@/components/layout/DashboardSidebar';
 import BottomNav from '@/components/layout/BottomNav';
 import { useStudentRealtime } from '@/hooks/useRealtime';
+import NotificationBell from '@/components/layout/NotificationBell';
 
 const DashboardLayout = () => {
   const { user, loading } = useAuth();
