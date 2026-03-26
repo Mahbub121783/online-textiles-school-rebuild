@@ -382,19 +382,25 @@ export type Database = {
       course_sections: {
         Row: {
           course_id: string
+          description: string | null
           id: string
+          materials: Json | null
           sort_order: number | null
           title: string
         }
         Insert: {
           course_id: string
+          description?: string | null
           id?: string
+          materials?: Json | null
           sort_order?: number | null
           title: string
         }
         Update: {
           course_id?: string
+          description?: string | null
           id?: string
+          materials?: Json | null
           sort_order?: number | null
           title?: string
         }
