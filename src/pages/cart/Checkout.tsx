@@ -74,23 +74,14 @@ const Checkout = () => {
     : 0;
   const total = Math.max(subtotal - discountAmount, 0);
 
-  // Build dynamic payment options
-  const getGateway = (name: string) => activeGateways.find((g: any) => g.gateway_name === name);
-  const getSendMoneyGateways = () =>
-    activeGateways.filter((g: any) => {
-      const creds = g.credentials || {};
-      return ['bkash', 'nagad', 'rocket'].includes(g.gateway_name) && creds.payment_mode === 'send_money';
-    });
-  const getMerchantGateways = () =>
-    activeGateways.filter((g: any) => {
-      const creds = g.credentials || {};
-      return creds.payment_mode !== 'send_money' && !['bank'].includes(g.gateway_name);
-    });
-  const bankGateway = getGateway('bank');
+  // Build dynamic payment options — use allGateways for send money details
+  const getActiveGateway = (name: string) => activeGateways.find((g: any) => g.gateway_name === name);
+  const getAnyGateway = (name: string) => allGateways.find((g: any) => g.gateway_name === name);
+  const bankGateway = getActiveGateway('bank');
 
-  // Get details for the selected manual sub-method
+  // For manual/send money, find gateway from ALL gateways (even inactive ones have send money config)
   const selectedManualGateway = manualSubMethod
-    ? activeGateways.find((g: any) => g.gateway_name === manualSubMethod)
+    ? getAnyGateway(manualSubMethod)
     : null;
 
   const isManualPayment = paymentMethod === 'manual';
@@ -388,12 +379,12 @@ const Checkout = () => {
                   </div>
 
                   {/* SSLCommerz */}
-                  {getGateway('sslcommerz') && (
+                  {getActiveGateway('sslcommerz') && (
                     <PaymentOption value="sslcommerz" icon={gatewayIcons.sslcommerz} title="SSLCommerz" subtitle="Pay via SSLCommerz gateway (Cards, MFS, Net Banking)" />
                   )}
 
                   {/* UddoktaPay */}
-                  {getGateway('uddoktapay') && (
+                  {getActiveGateway('uddoktapay') && (
                     <PaymentOption value="uddoktapay" icon={gatewayIcons.uddoktapay} title="bKash / Nagad / Rocket (Auto)" subtitle="Pay via UddoktaPay gateway" />
                   )}
 
@@ -426,7 +417,7 @@ const Checkout = () => {
                     <p className="text-sm font-medium">Select Payment Method:</p>
                     <div className="grid grid-cols-3 gap-2">
                       {['bkash', 'nagad', 'rocket'].map(method => {
-                        const gw = activeGateways.find((g: any) => g.gateway_name === method);
+                        const gw = allGateways.find((g: any) => g.gateway_name === method);
                         const meta = manualMethodIcons[method];
                         const isSelected = manualSubMethod === method;
                         return (
