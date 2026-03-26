@@ -1,4 +1,5 @@
 import { BookOpen, LayoutDashboard, Library, Wallet, Settings, LogOut, FileQuestion, ClipboardList, Award, Users, FileText, Bell } from 'lucide-react';
+import ProfileCompletenessWidget from '@/components/ProfileCompletenessWidget';
 import { NavLink } from '@/components/NavLink';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
@@ -50,6 +51,9 @@ export function DashboardSidebar() {
               </div>
               <p className="mt-2 font-heading font-semibold text-sm truncate">{profile?.full_name || 'Student'}</p>
               <p className="text-xs text-muted-foreground truncate">{profile?.roll_id}</p>
+              <div className="mt-3">
+                <ProfileCompletenessWidget compact />
+              </div>
             </div>
           )}
           <SidebarGroupLabel>Dashboard</SidebarGroupLabel>

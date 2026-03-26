@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { Search, Shield, ShieldOff, UserCheck, UserX, UserCog, CreditCard } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Constants } from '@/integrations/supabase/types';
+import { Progress } from '@/components/ui/progress';
 
 const ALL_ROLES = Constants.public.Enums.app_role;
 
@@ -131,6 +132,7 @@ const AdminUsers = () => {
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Roles</TableHead>
+                <TableHead>Profile</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Joined</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -138,9 +140,9 @@ const AdminUsers = () => {
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">Loading...</TableCell></TableRow>
+                <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">Loading...</TableCell></TableRow>
               ) : users?.length === 0 ? (
-                <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">No users found.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">No users found.</TableCell></TableRow>
               ) : (
                 users?.map((u: any) => (
                   <TableRow key={u.id}>
@@ -156,6 +158,21 @@ const AdminUsers = () => {
                           <Badge key={r} variant={roleBadgeColor(r) as any} className="text-xs">{r}</Badge>
                         ))}
                       </div>
+                    </TableCell>
+                    <TableCell>
+                      {(() => {
+                        const fields = [
+                          !!u.avatar_url, !!u.full_name, !!u.phone, !!u.blood_group,
+                          !!u.university, !!u.batch, !!u.district, !!u.professional_role, !!u.date_of_birth,
+                        ];
+                        const pct = Math.round((fields.filter(Boolean).length / fields.length) * 100);
+                        return (
+                          <div className="w-16">
+                            <Progress value={pct} className="h-1.5" />
+                            <span className="text-[10px] text-muted-foreground">{pct}%</span>
+                          </div>
+                        );
+                      })()}
                     </TableCell>
                     <TableCell>
                       <Badge variant={u.is_active ? 'default' : 'destructive'} className="text-xs">
