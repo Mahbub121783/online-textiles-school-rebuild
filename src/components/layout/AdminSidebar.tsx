@@ -46,6 +46,7 @@ const paymentSubItems = [
 ];
 
 const bottomItems = [
+  { title: 'E-Books', url: '/admin/ebooks', icon: BookOpen },
   { title: 'Coupons', url: '/admin/coupons', icon: Tag },
   { title: 'Pages', url: '/admin/pages', icon: FileText },
   { title: 'Blog Posts', url: '/admin/posts', icon: PenTool },
