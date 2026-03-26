@@ -156,6 +156,7 @@ const App = () => (
                   {/* Certificates moved to Courses sub-tab */}
                   <Route path="hero-slides" element={<AdminHeroSlides />} />
                   <Route path="settings" element={<AdminSettings />} />
+                  <Route path="notifications" element={<NotificationsPage />} />
                   <Route path="activity" element={<AdminActivity />} />
                 </Route>
                 <Route path="/learn/:courseSlug/:lessonId" element={<LessonPlayer />} />

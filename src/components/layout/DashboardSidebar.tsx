@@ -25,6 +25,7 @@ const navItems = [
   { title: 'Certificates', url: '/dashboard/certificates', icon: Award },
   { title: 'Invoices', url: '/dashboard/invoices', icon: FileText },
   { title: 'Referrals', url: '/dashboard/referrals', icon: Users },
+  { title: 'Notifications', url: '/dashboard/notifications', icon: Bell },
   { title: 'Wallet', url: '/dashboard/wallet', icon: Wallet },
   { title: 'Settings', url: '/dashboard/settings', icon: Settings },
 ];

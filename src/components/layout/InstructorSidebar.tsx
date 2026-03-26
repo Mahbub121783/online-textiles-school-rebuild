@@ -25,6 +25,7 @@ const navItems = [
   { title: 'Revenue', url: '/instructor/revenue', icon: DollarSign },
   { title: 'Wallet', url: '/instructor/wallet', icon: Wallet },
   { title: 'Students', url: '/instructor/students', icon: GraduationCap },
+  { title: 'Notifications', url: '/instructor/notifications', icon: Bell },
 ];
 
 export function InstructorSidebar() {

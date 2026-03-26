@@ -58,14 +58,26 @@ const CommunicationsTab = () => {
     },
   });
 
-  const handleSendNotification = () => {
+  const handleSendNotification = async () => {
     if (!recipientTarget || !subject || !message) {
       toast({ title: 'Missing fields', description: 'Please fill in all required fields.', variant: 'destructive' });
       return;
     }
+
+    const payload = { type: 'announcement' as const, title: subject, message, link: null };
+
+    if (recipientTarget === 'all-instructors') {
+      const { data: roles } = await supabase.from('user_roles').select('user_id').eq('role', 'instructor');
+      if (roles?.length) await broadcastNotification({ userIds: roles.map(r => r.user_id), ...payload });
+    } else if (recipientTarget === 'all-users') {
+      await notifyAllStudents(payload);
+    } else {
+      await createNotification({ userId: recipientTarget, ...payload });
+    }
+
     toast({
       title: 'Notification Sent',
-      description: `Message sent to ${recipientTarget === 'all-instructors' ? 'all instructors' : recipientTarget === 'all-users' ? 'all users' : 'selected instructor'} via ${sendViaEmail ? 'Email' : 'In-App'}.`,
+      description: `In-app notification sent to ${recipientTarget === 'all-instructors' ? 'all instructors' : recipientTarget === 'all-users' ? 'all users' : 'selected instructor'}.`,
     });
     setSubject('');
     setMessage('');

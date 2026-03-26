@@ -143,6 +143,9 @@ export function useStudentRealtime() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'wallets' }, () => {
         queryClient.invalidateQueries({ queryKey: ['wallet'] });
       })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      })
       .subscribe();
 
     return () => {

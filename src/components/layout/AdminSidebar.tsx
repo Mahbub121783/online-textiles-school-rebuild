@@ -53,6 +53,7 @@ const bottomItems = [
   { title: 'Menus', url: '/admin/menus', icon: Menu },
   { title: 'Appearance', url: '/admin/appearance', icon: Palette },
   { title: 'Hero Slides', url: '/admin/hero-slides', icon: Image },
+  { title: 'Notifications', url: '/admin/notifications', icon: Bell },
   { title: 'Activity Log', url: '/admin/activity', icon: Activity },
 ];
 
