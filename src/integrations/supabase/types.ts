@@ -198,29 +198,77 @@ export type Database = {
           },
         ]
       }
+      certificate_templates: {
+        Row: {
+          background_url: string | null
+          created_at: string | null
+          created_by: string | null
+          custom_texts: Json | null
+          download_rule: string
+          fields_config: Json
+          id: string
+          min_score_pct: number | null
+          name: string
+          updated_at: string | null
+        }
+        Insert: {
+          background_url?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          custom_texts?: Json | null
+          download_rule?: string
+          fields_config?: Json
+          id?: string
+          min_score_pct?: number | null
+          name: string
+          updated_at?: string | null
+        }
+        Update: {
+          background_url?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          custom_texts?: Json | null
+          download_rule?: string
+          fields_config?: Json
+          id?: string
+          min_score_pct?: number | null
+          name?: string
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       certificates: {
         Row: {
           certificate_number: string
           course_id: string
+          download_count: number | null
+          downloaded_at: string | null
           id: string
           issued_at: string | null
           score_percentage: number | null
+          template_snapshot: Json | null
           user_id: string
         }
         Insert: {
           certificate_number: string
           course_id: string
+          download_count?: number | null
+          downloaded_at?: string | null
           id?: string
           issued_at?: string | null
           score_percentage?: number | null
+          template_snapshot?: Json | null
           user_id: string
         }
         Update: {
           certificate_number?: string
           course_id?: string
+          download_count?: number | null
+          downloaded_at?: string | null
           id?: string
           issued_at?: string | null
           score_percentage?: number | null
+          template_snapshot?: Json | null
           user_id?: string
         }
         Relationships: [
@@ -418,6 +466,7 @@ export type Database = {
         Row: {
           avg_rating: number | null
           category_id: number | null
+          cert_template_id: string | null
           certificate_template_id: number | null
           certificate_threshold_pct: number | null
           content_drip_enabled: boolean | null
@@ -452,6 +501,7 @@ export type Database = {
         Insert: {
           avg_rating?: number | null
           category_id?: number | null
+          cert_template_id?: string | null
           certificate_template_id?: number | null
           certificate_threshold_pct?: number | null
           content_drip_enabled?: boolean | null
@@ -486,6 +536,7 @@ export type Database = {
         Update: {
           avg_rating?: number | null
           category_id?: number | null
+          cert_template_id?: string | null
           certificate_template_id?: number | null
           certificate_threshold_pct?: number | null
           content_drip_enabled?: boolean | null
@@ -523,6 +574,13 @@ export type Database = {
             columns: ["category_id"]
             isOneToOne: false
             referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "courses_cert_template_id_fkey"
+            columns: ["cert_template_id"]
+            isOneToOne: false
+            referencedRelation: "certificate_templates"
             referencedColumns: ["id"]
           },
           {
