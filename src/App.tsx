@@ -60,6 +60,7 @@ const AdminAppearance = lazy(() => import("./pages/admin/AdminAppearance"));
 const AdminCertificates = lazy(() => import("./pages/admin/AdminCertificates"));
 const AdminSetup = lazy(() => import("./pages/admin/AdminSetup"));
 const AdminPayment = lazy(() => import("./pages/admin/AdminPayment"));
+const AdminEbooks = lazy(() => import("./pages/admin/AdminEbooks"));
 const PageEditor = lazy(() => import("./pages/admin/PageEditor"));
 const LessonPlayer = lazy(() => import("./pages/learn/LessonPlayer"));
 const QuizPlayer = lazy(() => import("./pages/quiz/QuizPlayer"));
@@ -151,6 +152,7 @@ const App = () => (
                   <Route path="setup/:tab" element={<AdminSetup />} />
                   <Route path="payment" element={<AdminPayment />} />
                   <Route path="payment/:tab" element={<AdminPayment />} />
+                  <Route path="ebooks" element={<AdminEbooks />} />
                   <Route path="coupons" element={<AdminCoupons />} />
                   <Route path="wallets" element={<AdminWallets />} />
                   <Route path="pages" element={<AdminPages />} />

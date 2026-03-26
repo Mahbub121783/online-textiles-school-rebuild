@@ -636,51 +636,116 @@ export type Database = {
           },
         ]
       }
+      ebook_access_tokens: {
+        Row: {
+          created_at: string | null
+          ebook_id: string
+          expires_at: string
+          id: string
+          token: string
+          used: boolean | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          ebook_id: string
+          expires_at: string
+          id?: string
+          token: string
+          used?: boolean | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          ebook_id?: string
+          expires_at?: string
+          id?: string
+          token?: string
+          used?: boolean | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ebook_access_tokens_ebook_id_fkey"
+            columns: ["ebook_id"]
+            isOneToOne: false
+            referencedRelation: "ebooks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ebooks: {
         Row: {
+          age_restriction: string | null
           author: string | null
           category_id: number | null
           cover_url: string | null
           created_at: string | null
           description: string | null
           discount_price: number | null
+          download_count: number | null
+          file_format: string | null
           file_url: string | null
+          gallery_urls: string[] | null
           id: string
           is_published: boolean | null
+          meta_keywords: string | null
           page_count: number | null
           price: number | null
+          seo_keywords: string | null
           slug: string
+          sub_writers: string[] | null
+          tags: string[] | null
           title: string
+          total_revenue: number | null
         }
         Insert: {
+          age_restriction?: string | null
           author?: string | null
           category_id?: number | null
           cover_url?: string | null
           created_at?: string | null
           description?: string | null
           discount_price?: number | null
+          download_count?: number | null
+          file_format?: string | null
           file_url?: string | null
+          gallery_urls?: string[] | null
           id?: string
           is_published?: boolean | null
+          meta_keywords?: string | null
           page_count?: number | null
           price?: number | null
+          seo_keywords?: string | null
           slug: string
+          sub_writers?: string[] | null
+          tags?: string[] | null
           title: string
+          total_revenue?: number | null
         }
         Update: {
+          age_restriction?: string | null
           author?: string | null
           category_id?: number | null
           cover_url?: string | null
           created_at?: string | null
           description?: string | null
           discount_price?: number | null
+          download_count?: number | null
+          file_format?: string | null
           file_url?: string | null
+          gallery_urls?: string[] | null
           id?: string
           is_published?: boolean | null
+          meta_keywords?: string | null
           page_count?: number | null
           price?: number | null
+          seo_keywords?: string | null
           slug?: string
+          sub_writers?: string[] | null
+          tags?: string[] | null
           title?: string
+          total_revenue?: number | null
         }
         Relationships: [
           {
