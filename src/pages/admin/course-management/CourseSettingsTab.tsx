@@ -50,6 +50,17 @@ const CourseSettingsTab = () => {
     },
   });
 
+  const { data: certTemplates = [] } = useQuery({
+    queryKey: ['cert-templates-settings', certSearchTerm],
+    enabled: certDialog.open,
+    queryFn: async () => {
+      let q = supabase.from('certificate_templates').select('id, name, background_url, download_rule, min_score_pct').order('name');
+      if (certSearchTerm) q = q.ilike('name', `%${certSearchTerm}%`);
+      const { data } = await q;
+      return data ?? [];
+    },
+  });
+
   const updateCourse = useMutation({
     mutationFn: async ({ courseId, updates }: { courseId: string; updates: any }) => {
       const { error } = await supabase.from('courses').update(updates).eq('id', courseId);
