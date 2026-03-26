@@ -39,6 +39,9 @@ const InstructorAssignments = lazy(() => import("./pages/instructor/InstructorAs
 const RevenueDashboard = lazy(() => import("./pages/instructor/RevenueDashboard"));
 const InstructorStudents = lazy(() => import("./pages/instructor/InstructorStudents"));
 const InstructorWallet = lazy(() => import("./pages/instructor/InstructorWallet"));
+const InstructorLessons = lazy(() => import("./pages/instructor/InstructorLessons"));
+const InstructorGradebook = lazy(() => import("./pages/instructor/InstructorGradebook"));
+const InstructorCertificates = lazy(() => import("./pages/instructor/InstructorCertificates"));
 const AdminLayout = lazy(() => import("./pages/admin/AdminLayout"));
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
