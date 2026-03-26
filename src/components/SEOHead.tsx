@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useSettings } from '@/hooks/useSettings';
 
 interface SEOHeadProps {
   title?: string;
@@ -9,23 +10,34 @@ interface SEOHeadProps {
   jsonLd?: Record<string, any>;
 }
 
-const SITE_NAME = 'Online Textile School';
-const DEFAULT_DESC = "Bangladesh's premier online learning platform for textile engineering. Courses in Spinning, Weaving, Dyeing, Knitting, Garments Technology and more.";
+const FALLBACK_NAME = 'Online Textile School';
+const FALLBACK_DESC = "Bangladesh's premier online learning platform for textile engineering. Courses in Spinning, Weaving, Dyeing, Knitting, Garments Technology and more.";
 
 const SEOHead = ({
   title,
-  description = DEFAULT_DESC,
+  description,
   canonical,
   ogImage,
   ogType = 'website',
   jsonLd,
 }: SEOHeadProps) => {
-  const fullTitle = title ? `${title} — ${SITE_NAME}` : `${SITE_NAME} — Learn Textile Engineering Online`;
+  const { data: settings } = useSettings();
+
+  const siteName = settings?.site_name || FALLBACK_NAME;
+  const siteTagline = settings?.site_tagline || 'Learn Textile Engineering Online';
+  const metaDesc = description || settings?.site_description || FALLBACK_DESC;
+  const metaKeywords = settings?.meta_keywords || '';
+  const defaultOgImage = ogImage || settings?.og_image_url || '';
+  const twitterHandle = settings?.twitter_handle || '';
+  const googleVerification = settings?.google_site_verification || '';
+
+  const fullTitle = title ? `${title} — ${siteName}` : `${siteName} — ${siteTagline}`;
 
   useEffect(() => {
     document.title = fullTitle;
 
     const setMeta = (property: string, content: string, isName = false) => {
+      if (!content) return;
       const attr = isName ? 'name' : 'property';
       let el = document.querySelector(`meta[${attr}="${property}"]`) as HTMLMetaElement | null;
       if (!el) {
@@ -36,14 +48,26 @@ const SEOHead = ({
       el.setAttribute('content', content);
     };
 
-    setMeta('description', description, true);
+    // Basic meta
+    setMeta('description', metaDesc, true);
+    if (metaKeywords) setMeta('keywords', metaKeywords, true);
+
+    // Google verification
+    if (googleVerification) setMeta('google-site-verification', googleVerification, true);
+
+    // Open Graph
     setMeta('og:title', fullTitle);
-    setMeta('og:description', description);
+    setMeta('og:description', metaDesc);
     setMeta('og:type', ogType);
-    if (ogImage) setMeta('og:image', ogImage);
+    setMeta('og:site_name', siteName);
+    if (defaultOgImage) setMeta('og:image', defaultOgImage);
+
+    // Twitter Card
     setMeta('twitter:card', 'summary_large_image', true);
     setMeta('twitter:title', fullTitle, true);
-    setMeta('twitter:description', description, true);
+    setMeta('twitter:description', metaDesc, true);
+    if (defaultOgImage) setMeta('twitter:image', defaultOgImage, true);
+    if (twitterHandle) setMeta('twitter:site', twitterHandle, true);
 
     // Canonical
     let link = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
@@ -55,20 +79,33 @@ const SEOHead = ({
     }
     link.setAttribute('href', url);
 
+    // Favicon from settings
+    const faviconUrl = settings?.favicon_url;
+    if (faviconUrl) {
+      let favLink = document.querySelector('link[rel="icon"]') as HTMLLinkElement | null;
+      if (!favLink) {
+        favLink = document.createElement('link');
+        favLink.setAttribute('rel', 'icon');
+        document.head.appendChild(favLink);
+      }
+      favLink.setAttribute('href', faviconUrl);
+    }
+
     // JSON-LD
     const existingScript = document.querySelector('script[data-seo-jsonld]');
     if (existingScript) existingScript.remove();
     const ldData = jsonLd || {
       '@context': 'https://schema.org',
       '@type': 'EducationalOrganization',
-      name: SITE_NAME,
+      name: siteName,
       url: window.location.origin,
-      description: DEFAULT_DESC,
+      description: metaDesc,
+      ...(defaultOgImage ? { logo: defaultOgImage } : {}),
       sameAs: [
-        'https://facebook.com/onlinetextileschool',
-        'https://youtube.com/@onlinetextileschool',
-        'https://linkedin.com/company/onlinetextileschool',
-      ],
+        settings?.facebook_url,
+        settings?.youtube_url,
+        settings?.linkedin_url,
+      ].filter(Boolean),
       address: { '@type': 'PostalAddress', addressCountry: 'BD' },
     };
     const script = document.createElement('script');
@@ -81,7 +118,7 @@ const SEOHead = ({
       const s = document.querySelector('script[data-seo-jsonld]');
       if (s) s.remove();
     };
-  }, [fullTitle, description, canonical, ogImage, ogType, jsonLd]);
+  }, [fullTitle, metaDesc, canonical, defaultOgImage, ogType, jsonLd, metaKeywords, twitterHandle, googleVerification, siteName, settings]);
 
   return null;
 };
