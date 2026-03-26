@@ -113,6 +113,7 @@ const App = () => (
                 {/* Student Dashboard */}
                 <Route path="/dashboard" element={<DashboardLayout />}>
                   <Route index element={<DashboardOverview />} />
+                  <Route path="orders" element={<OrdersPage />} />
                   <Route path="courses" element={<MyCourses />} />
                   <Route path="ebooks" element={<MyEbooks />} />
                   <Route path="quizzes" element={<QuizzesPage />} />
