@@ -275,18 +275,13 @@ const Checkout = () => {
           link: '/dashboard/orders',
         });
 
-        // Notify admins
-        const { data: adminRoles } = await supabase.from('user_roles').select('user_id').in('role', ['admin', 'super_admin']);
-        if (adminRoles?.length) {
-          const adminNotifications = adminRoles.map((r: any) => ({
-            user_id: r.user_id,
-            type: 'order',
-            title: 'New Order Received',
-            message: `New order #${orderId.slice(0, 8)} from ${formData.fullName} requires verification.`,
-            link: '/admin/orders',
-          }));
-          await supabase.from('notifications').insert(adminNotifications);
-        }
+        // Notify admins via security-definer function (students can't insert notifications for other users)
+        await supabase.rpc('notify_admins', {
+          _type: 'order',
+          _title: 'New Order Received',
+          _message: `New order #${orderId.slice(0, 8)} from ${formData.fullName} requires verification.`,
+          _link: '/admin/orders',
+        });
 
         clearCart();
         toast.success('Order placed! Your payment will be verified by admin.');
