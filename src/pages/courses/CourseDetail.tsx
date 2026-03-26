@@ -87,6 +87,23 @@ const CourseDetail = () => {
   const { data: isEnrolled } = useIsEnrolled(course?.id);
   const { data: progressData = [] } = useLessonProgress(course?.id);
 
+  // Check if user has a pending order for this course (to prevent re-purchase)
+  const { data: hasPendingOrder } = useQuery({
+    queryKey: ['course-pending-order', course?.id, user?.id],
+    enabled: !!course?.id && !!user && !isEnrolled,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('order_items')
+        .select('id, orders!inner(user_id, status)')
+        .eq('item_type', 'course')
+        .eq('item_id', course!.id)
+        .eq('orders.user_id', user!.id)
+        .in('orders.status', ['pending', 'completed'])
+        .limit(1);
+      return (data?.length ?? 0) > 0;
+    },
+  });
+
   const allLessons = useMemo(() => sections.flatMap((s: any) => s.lessons), [sections]);
   const totalLessons = allLessons.length;
   const totalDuration = allLessons.reduce((s: number, l: any) => s + (l.duration_minutes || 0), 0);
