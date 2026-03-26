@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
@@ -8,14 +8,20 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Slider } from '@/components/ui/slider';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
 import { toast } from 'sonner';
-import { Search, ChevronDown, ChevronRight, Plus, Pencil, Trash2 } from 'lucide-react';
+import { Search, ChevronDown, ChevronRight, Plus, Pencil, Trash2, Settings2 } from 'lucide-react';
 
-const QUIZ_WEIGHT = 0.4;
-const ASSIGNMENT_WEIGHT = 0.4;
-const MANUAL_WEIGHT = 0.2;
+interface Weights {
+  quiz: number;
+  assignment: number;
+  manual: number;
+}
+
+const DEFAULT_WEIGHTS: Weights = { quiz: 40, assignment: 40, manual: 20 };
 
 const GradebookTab = () => {
   const [courseFilter, setCourseFilter] = useState('all');
@@ -23,7 +29,72 @@ const GradebookTab = () => {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [manualDialog, setManualDialog] = useState<{ open: boolean; userId?: string; courseId?: string; mark?: any }>({ open: false });
   const [manualForm, setManualForm] = useState({ label: 'Participation', score: '0', max_score: '100', notes: '' });
+  const [weightsOpen, setWeightsOpen] = useState(false);
+  const [weights, setWeights] = useState<Weights>(DEFAULT_WEIGHTS);
   const qc = useQueryClient();
+
+  // Load weights from site_settings for the selected course
+  const { data: savedWeights } = useQuery({
+    queryKey: ['gradebook-weights', courseFilter],
+    queryFn: async () => {
+      if (courseFilter === 'all') return null;
+      const { data } = await supabase.from('site_settings').select('value').eq('key', `gradebook_weights_${courseFilter}`).maybeSingle();
+      return data?.value ? JSON.parse(data.value) as Weights : null;
+    },
+  });
+
+  useEffect(() => {
+    if (savedWeights) {
+      setWeights(savedWeights);
+    } else {
+      setWeights(DEFAULT_WEIGHTS);
+    }
+  }, [savedWeights, courseFilter]);
+
+  const saveWeights = useMutation({
+    mutationFn: async (w: Weights) => {
+      if (courseFilter === 'all') return;
+      const key = `gradebook_weights_${courseFilter}`;
+      // Upsert
+      const { data: existing } = await supabase.from('site_settings').select('id').eq('key', key).maybeSingle();
+      if (existing) {
+        const { error } = await supabase.from('site_settings').update({ value: JSON.stringify(w) }).eq('key', key);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from('site_settings').insert({ key, value: JSON.stringify(w) });
+        if (error) throw error;
+      }
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['gradebook-weights'] });
+      toast.success('Weights saved');
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  const adjustWeight = (field: keyof Weights, value: number) => {
+    // Ensure total is always 100 by adjusting the other two proportionally
+    const others = Object.keys(weights).filter(k => k !== field) as (keyof Weights)[];
+    const remaining = 100 - value;
+    const otherSum = others.reduce((s, k) => s + weights[k], 0);
+    const newWeights = { ...weights, [field]: value };
+    if (otherSum > 0) {
+      others.forEach(k => {
+        newWeights[k] = Math.round((weights[k] / otherSum) * remaining);
+      });
+      // Fix rounding
+      const total = Object.values(newWeights).reduce((a, b) => a + b, 0);
+      if (total !== 100) {
+        newWeights[others[0]] += 100 - total;
+      }
+    } else {
+      // Split evenly
+      others.forEach((k, i) => {
+        newWeights[k] = Math.round(remaining / others.length) + (i === 0 ? remaining % others.length : 0);
+      });
+    }
+    setWeights(newWeights);
+  };
 
   const { data: courses = [] } = useQuery({
     queryKey: ['gradebook-courses'],
@@ -124,13 +195,15 @@ const GradebookTab = () => {
     const assigns = getStudentSubmissions(userId, courseId);
     const marks = getStudentManualMarks(userId, courseId);
 
-    // Quiz avg (percentage)
+    const qw = weights.quiz / 100;
+    const aw = weights.assignment / 100;
+    const mw = weights.manual / 100;
+
     let quizPct = 0;
     if (quizzes.length > 0) {
       quizPct = quizzes.reduce((s: number, a: any) => s + (Number(a.percentage) || 0), 0) / quizzes.length;
     }
 
-    // Assignment avg (score/max_score as percentage)
     let assignPct = 0;
     const gradedAssigns = assigns.filter((s: any) => s.score != null);
     if (gradedAssigns.length > 0) {
@@ -140,18 +213,16 @@ const GradebookTab = () => {
       }, 0) / gradedAssigns.length;
     }
 
-    // Manual marks avg (score/max_score as percentage)
     let manualPct = 0;
     if (marks.length > 0) {
       manualPct = marks.reduce((s: number, m: any) => s + ((Number(m.score) / Number(m.max_score || 100)) * 100), 0) / marks.length;
     }
 
-    // Weighted total — if a category has no data, redistribute weight
     let totalWeight = 0;
     let totalScore = 0;
-    if (quizzes.length > 0) { totalWeight += QUIZ_WEIGHT; totalScore += quizPct * QUIZ_WEIGHT; }
-    if (gradedAssigns.length > 0) { totalWeight += ASSIGNMENT_WEIGHT; totalScore += assignPct * ASSIGNMENT_WEIGHT; }
-    if (marks.length > 0) { totalWeight += MANUAL_WEIGHT; totalScore += manualPct * MANUAL_WEIGHT; }
+    if (quizzes.length > 0) { totalWeight += qw; totalScore += quizPct * qw; }
+    if (gradedAssigns.length > 0) { totalWeight += aw; totalScore += assignPct * aw; }
+    if (marks.length > 0) { totalWeight += mw; totalScore += manualPct * mw; }
 
     const finalScore = totalWeight > 0 ? Math.round(totalScore / totalWeight) : 0;
     return { quizPct: Math.round(quizPct), assignPct: Math.round(assignPct), manualPct: Math.round(manualPct), finalScore, hasData: totalWeight > 0 };
@@ -188,12 +259,88 @@ const GradebookTab = () => {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <span>Weights:</span>
-        <Badge variant="outline" className="text-[10px]">Quiz {QUIZ_WEIGHT * 100}%</Badge>
-        <Badge variant="outline" className="text-[10px]">Assignment {ASSIGNMENT_WEIGHT * 100}%</Badge>
-        <Badge variant="outline" className="text-[10px]">Manual {MANUAL_WEIGHT * 100}%</Badge>
-      </div>
+      {/* Weight Configuration */}
+      <Collapsible open={weightsOpen} onOpenChange={setWeightsOpen}>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span>Weights:</span>
+            <Badge variant="outline" className="text-[10px]">Quiz {weights.quiz}%</Badge>
+            <Badge variant="outline" className="text-[10px]">Assignment {weights.assignment}%</Badge>
+            <Badge variant="outline" className="text-[10px]">Manual {weights.manual}%</Badge>
+          </div>
+          <CollapsibleTrigger asChild>
+            <Button variant="ghost" size="sm" className="gap-1 text-xs">
+              <Settings2 className="h-3.5 w-3.5" />
+              Configure Weights
+            </Button>
+          </CollapsibleTrigger>
+        </div>
+        <CollapsibleContent>
+          <Card className="mt-2">
+            <CardContent className="p-4 space-y-4">
+              {courseFilter === 'all' ? (
+                <p className="text-sm text-muted-foreground text-center py-2">Select a specific course to configure weights.</p>
+              ) : (
+                <>
+                  <p className="text-xs text-muted-foreground">Adjust the weight distribution for grade calculation. Total must equal 100%.</p>
+                  <div className="space-y-3">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs font-medium">Quiz Weight</Label>
+                        <span className="text-sm font-semibold text-primary">{weights.quiz}%</span>
+                      </div>
+                      <Slider
+                        value={[weights.quiz]}
+                        onValueChange={([v]) => adjustWeight('quiz', v)}
+                        min={0} max={100} step={5}
+                        className="w-full"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs font-medium">Assignment Weight</Label>
+                        <span className="text-sm font-semibold text-primary">{weights.assignment}%</span>
+                      </div>
+                      <Slider
+                        value={[weights.assignment]}
+                        onValueChange={([v]) => adjustWeight('assignment', v)}
+                        min={0} max={100} step={5}
+                        className="w-full"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs font-medium">Manual Weight</Label>
+                        <span className="text-sm font-semibold text-primary">{weights.manual}%</span>
+                      </div>
+                      <Slider
+                        value={[weights.manual]}
+                        onValueChange={([v]) => adjustWeight('manual', v)}
+                        min={0} max={100} step={5}
+                        className="w-full"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">Total: {weights.quiz + weights.assignment + weights.manual}%</span>
+                      {weights.quiz + weights.assignment + weights.manual !== 100 && (
+                        <Badge variant="destructive" className="text-[10px]">Must equal 100%</Badge>
+                      )}
+                    </div>
+                    <div className="flex gap-2">
+                      <Button variant="outline" size="sm" className="text-xs" onClick={() => setWeights(DEFAULT_WEIGHTS)}>Reset</Button>
+                      <Button size="sm" className="text-xs bg-accent hover:bg-accent-hover text-accent-foreground" onClick={() => saveWeights.mutate(weights)} disabled={saveWeights.isPending || weights.quiz + weights.assignment + weights.manual !== 100}>
+                        {saveWeights.isPending ? 'Saving...' : 'Save Weights'}
+                      </Button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </CollapsibleContent>
+      </Collapsible>
 
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
@@ -259,7 +406,7 @@ const GradebookTab = () => {
                         <TableCell colSpan={7} className="bg-muted/30 p-4">
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                             <div>
-                              <p className="font-semibold mb-1">Quiz Scores</p>
+                              <p className="font-semibold mb-1">Quiz Scores <span className="font-normal text-muted-foreground">({weights.quiz}% weight)</span></p>
                               {studentQuizzes.length === 0 ? <p className="text-muted-foreground">No attempts</p> : (
                                 <div className="space-y-1">
                                   {studentQuizzes.map((a: any) => (
@@ -272,7 +419,7 @@ const GradebookTab = () => {
                               )}
                             </div>
                             <div>
-                              <p className="font-semibold mb-1">Assignment Scores</p>
+                              <p className="font-semibold mb-1">Assignment Scores <span className="font-normal text-muted-foreground">({weights.assignment}% weight)</span></p>
                               {studentAssigns.length === 0 ? <p className="text-muted-foreground">No submissions</p> : (
                                 <div className="space-y-1">
                                   {studentAssigns.map((s: any) => (
@@ -286,7 +433,7 @@ const GradebookTab = () => {
                             </div>
                             <div>
                               <div className="flex items-center justify-between mb-1">
-                                <p className="font-semibold">Manual Marks</p>
+                                <p className="font-semibold">Manual Marks <span className="font-normal text-muted-foreground">({weights.manual}% weight)</span></p>
                                 <Button variant="ghost" size="icon" className="h-5 w-5" onClick={(ev) => { ev.stopPropagation(); openManualMark(e.user_id, e.course_id); }}>
                                   <Plus className="h-3 w-3" />
                                 </Button>
