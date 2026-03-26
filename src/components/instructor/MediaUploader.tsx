@@ -3,6 +3,7 @@ import { Upload, X, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { useCloudinaryUpload } from '@/hooks/useCloudinaryUpload';
+import { handleImgError } from '@/lib/cloudinaryUrl';
 
 interface MediaUploaderProps {
   value?: string;
@@ -14,6 +15,7 @@ interface MediaUploaderProps {
 
 const MediaUploader = ({ value, onChange, accept = 'image/*', label = 'Upload Image', aspectRatio }: MediaUploaderProps) => {
   const [dragOver, setDragOver] = useState(false);
+  const [fallbackUrl, setFallbackUrl] = useState<string | undefined>();
   const inputRef = useRef<HTMLInputElement>(null);
   const { upload, uploading } = useCloudinaryUpload();
 
@@ -21,6 +23,7 @@ const MediaUploader = ({ value, onChange, accept = 'image/*', label = 'Upload Im
     try {
       const result = await upload(file);
       onChange(result.url);
+      setFallbackUrl(result.fallbackUrl);
       toast.success('Uploaded!');
     } catch {
       // error already toasted by hook
@@ -43,7 +46,13 @@ const MediaUploader = ({ value, onChange, accept = 'image/*', label = 'Upload Im
     return (
       <div className="relative rounded-lg overflow-hidden border bg-muted/20">
         {accept.startsWith('image') ? (
-          <img src={value} alt="Preview" className="w-full object-cover" style={{ aspectRatio: aspectRatio || '16/9' }} />
+          <img
+            src={value}
+            alt="Preview"
+            className="w-full object-cover"
+            style={{ aspectRatio: aspectRatio || '16/9' }}
+            onError={(e) => handleImgError(e, fallbackUrl)}
+          />
         ) : (
           <div className="p-4 text-sm text-muted-foreground truncate">{value}</div>
         )}
@@ -52,7 +61,7 @@ const MediaUploader = ({ value, onChange, accept = 'image/*', label = 'Upload Im
           variant="destructive"
           size="icon"
           className="absolute top-2 right-2 h-7 w-7"
-          onClick={() => onChange('')}
+          onClick={() => { onChange(''); setFallbackUrl(undefined); }}
         >
           <X className="h-3.5 w-3.5" />
         </Button>
