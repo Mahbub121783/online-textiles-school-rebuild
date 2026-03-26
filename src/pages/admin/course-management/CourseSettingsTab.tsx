@@ -164,6 +164,9 @@ const CourseSettingsTab = () => {
                         <DropdownMenuItem onClick={() => setAssignDialog({ open: true, courseId: c.id })}>
                           <UserPlus className="h-4 w-4 mr-2" /> Assign Instructor
                         </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setCertDialog({ open: true, courseId: c.id })}>
+                          <Award className="h-4 w-4 mr-2" /> Assign Certificate
+                        </DropdownMenuItem>
                         {c.instructor_id && (
                           <DropdownMenuItem onClick={() => deassignInstructor.mutate(c.id)}>
                             <UserMinus className="h-4 w-4 mr-2" /> Remove Instructor
