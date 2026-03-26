@@ -26,8 +26,8 @@ const Footer = () => {
             </div>
           </div>
 
-          {/* Categories */}
-          <div>
+          {/* Categories - hidden on mobile */}
+          <div className="hidden sm:block">
             <h4 className="font-heading font-semibold text-sm mb-4 uppercase tracking-wider">Course Categories</h4>
             <ul className="space-y-2">
               {COURSE_CATEGORIES.slice(0, 6).map((cat) => (

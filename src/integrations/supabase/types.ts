@@ -944,6 +944,77 @@ export type Database = {
         }
         Relationships: []
       }
+      instructor_applications: {
+        Row: {
+          admin_notes: string | null
+          bio: string | null
+          created_at: string | null
+          email: string
+          experience_years: number | null
+          expertise: string
+          full_name: string
+          id: string
+          linkedin_url: string | null
+          motivation: string | null
+          phone: string | null
+          qualification: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          sample_video_url: string | null
+          status: string
+          university: string | null
+          user_id: string
+        }
+        Insert: {
+          admin_notes?: string | null
+          bio?: string | null
+          created_at?: string | null
+          email: string
+          experience_years?: number | null
+          expertise: string
+          full_name: string
+          id?: string
+          linkedin_url?: string | null
+          motivation?: string | null
+          phone?: string | null
+          qualification?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sample_video_url?: string | null
+          status?: string
+          university?: string | null
+          user_id: string
+        }
+        Update: {
+          admin_notes?: string | null
+          bio?: string | null
+          created_at?: string | null
+          email?: string
+          experience_years?: number | null
+          expertise?: string
+          full_name?: string
+          id?: string
+          linkedin_url?: string | null
+          motivation?: string | null
+          phone?: string | null
+          qualification?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sample_video_url?: string | null
+          status?: string
+          university?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "instructor_applications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invoices: {
         Row: {
           billing_district: string | null
