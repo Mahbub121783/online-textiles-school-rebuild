@@ -32,7 +32,6 @@ const emptyForm = {
   cloud_name: '',
   api_key: '',
   api_secret: '',
-  upload_preset: '',
   is_primary: false,
 };
 
