@@ -116,18 +116,15 @@ const CloudinarySettingsTab = () => {
   const handleTest = async (account: CloudinaryAccount) => {
     setTestingId(account.id);
     try {
-      const canvas = document.createElement('canvas');
-      canvas.width = 1;
-      canvas.height = 1;
-      const blob = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), 'image/png'));
-
-      const fd = new FormData();
-      fd.append('file', blob, 'test.png');
-      fd.append('upload_preset', account.upload_preset);
-
+      // Use Admin API with basic auth to verify credentials
       const res = await fetch(
-        `https://api.cloudinary.com/v1_1/${account.cloud_name}/image/upload`,
-        { method: 'POST', body: fd }
+        `https://api.cloudinary.com/v1_1/${account.cloud_name}/resources/image?max_results=1`,
+        {
+          method: 'GET',
+          headers: {
+            Authorization: 'Basic ' + btoa(`${account.api_key}:${account.api_secret}`),
+          },
+        }
       );
       if (!res.ok) throw new Error();
 
