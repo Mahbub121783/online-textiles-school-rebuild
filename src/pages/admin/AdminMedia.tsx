@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useCloudinaryUpload } from '@/hooks/useCloudinaryUpload';
+import { handleImgError } from '@/lib/cloudinaryUrl';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
@@ -17,13 +18,13 @@ const AdminMedia = () => {
   const [uploading, setUploading] = useState(false);
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const { upload: cloudinaryUpload, isConfigured: cloudinaryConfigured } = useCloudinaryUpload();
+  const { upload: cloudinaryUpload } = useCloudinaryUpload();
 
   const { data: media = [], isLoading } = useQuery({
     queryKey: ['admin-media'],
     queryFn: async () => {
       const { data } = await supabase
-        .from('media_library' as any)
+        .from('media_library')
         .select('*')
         .order('created_at', { ascending: false });
       return data ?? [];
@@ -34,7 +35,7 @@ const AdminMedia = () => {
     mutationFn: async (item: any) => {
       const path = item.file_url.split('/media/')[1];
       if (path) await supabase.storage.from('media').remove([path]);
-      await supabase.from('media_library' as any).delete().eq('id', item.id);
+      await supabase.from('media_library').delete().eq('id', item.id);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-media'] });
@@ -51,21 +52,10 @@ const AdminMedia = () => {
 
     for (const file of Array.from(files)) {
       try {
-        let publicUrl: string;
-        if (cloudinaryConfigured) {
-          const result = await cloudinaryUpload(file);
-          publicUrl = result.url;
-        } else {
-          const ext = file.name.split('.').pop();
-          const path = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-          const { error: uploadError } = await supabase.storage.from('media').upload(path, file);
-          if (uploadError) { toast.error(`Failed to upload ${file.name}`); continue; }
-          const { data } = supabase.storage.from('media').getPublicUrl(path);
-          publicUrl = data.publicUrl;
-        }
+        const result = await cloudinaryUpload(file);
 
-        await supabase.from('media_library' as any).insert({
-          file_url: publicUrl,
+        await supabase.from('media_library').insert({
+          file_url: result.url,
           file_name: file.name,
           file_type: file.type,
           file_size: file.size,
@@ -103,14 +93,12 @@ const AdminMedia = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h2 className="font-heading text-2xl font-bold">Media Library</h2>
-        <div className="flex gap-2">
-          <label>
-            <input type="file" multiple accept="image/*,video/*,.pdf,.doc,.docx" className="hidden" onChange={handleUpload} />
-            <Button asChild disabled={uploading}>
-              <span><UploadIcon className="h-4 w-4 mr-2" />{uploading ? 'Uploading...' : 'Upload Files'}</span>
-            </Button>
-          </label>
-        </div>
+        <label>
+          <input type="file" multiple accept="image/*,video/*,.pdf,.doc,.docx" className="hidden" onChange={handleUpload} />
+          <Button asChild disabled={uploading}>
+            <span><UploadIcon className="h-4 w-4 mr-2" />{uploading ? 'Uploading...' : 'Upload Files'}</span>
+          </Button>
+        </label>
       </div>
 
       <div className="flex gap-3 items-center">
@@ -137,7 +125,7 @@ const AdminMedia = () => {
             <Card key={item.id} className="overflow-hidden cursor-pointer hover:ring-2 ring-primary transition-all" onClick={() => setSelectedMedia(item)}>
               <div className="aspect-square bg-muted flex items-center justify-center">
                 {isImage(item.file_type) ? (
-                  <img src={item.file_url} alt={item.alt_text || item.file_name} className="w-full h-full object-cover" />
+                  <img src={item.file_url} alt={item.alt_text || item.file_name} className="w-full h-full object-cover" onError={(e) => handleImgError(e)} />
                 ) : (
                   <File className="h-10 w-10 text-muted-foreground" />
                 )}
@@ -155,7 +143,7 @@ const AdminMedia = () => {
             <div key={item.id} className="flex items-center gap-3 bg-card border rounded-lg p-3 cursor-pointer hover:bg-muted/50" onClick={() => setSelectedMedia(item)}>
               <div className="w-12 h-12 bg-muted rounded flex items-center justify-center shrink-0">
                 {isImage(item.file_type) ? (
-                  <img src={item.file_url} alt="" className="w-full h-full object-cover rounded" />
+                  <img src={item.file_url} alt="" className="w-full h-full object-cover rounded" onError={(e) => handleImgError(e)} />
                 ) : <File className="h-5 w-5 text-muted-foreground" />}
               </div>
               <div className="flex-1 min-w-0">
@@ -174,7 +162,7 @@ const AdminMedia = () => {
           {selectedMedia && (
             <div className="space-y-4">
               {isImage(selectedMedia.file_type) && (
-                <img src={selectedMedia.file_url} alt="" className="w-full rounded-lg max-h-64 object-contain bg-muted" />
+                <img src={selectedMedia.file_url} alt="" className="w-full rounded-lg max-h-64 object-contain bg-muted" onError={(e) => handleImgError(e)} />
               )}
               <div className="space-y-2 text-sm">
                 <p><span className="text-muted-foreground">Name:</span> {selectedMedia.file_name}</p>
