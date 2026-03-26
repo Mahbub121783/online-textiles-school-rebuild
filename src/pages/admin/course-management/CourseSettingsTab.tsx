@@ -87,6 +87,14 @@ const CourseSettingsTab = () => {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['course-settings-list'] }); toast.success('Instructor removed'); },
   });
 
+  const assignCert = useMutation({
+    mutationFn: async ({ courseId, templateId }: { courseId: string; templateId: string | null }) => {
+      const { error } = await supabase.from('courses').update({ cert_template_id: templateId } as any).eq('id', courseId);
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['course-settings-list'] }); setCertDialog({ open: false, courseId: '' }); toast.success('Certificate template updated'); },
+  });
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row gap-3">
