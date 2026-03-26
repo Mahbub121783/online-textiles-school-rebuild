@@ -29,8 +29,8 @@ const PaymentSuccess = () => {
 
   const verifyPayment = async (invoiceId: string) => {
     try {
-      const { data, error } = await supabase.functions.invoke('process-payment?action=verify', {
-        body: { invoice_id: invoiceId },
+      const { data, error } = await supabase.functions.invoke('process-payment', {
+        body: { action: 'verify', invoice_id: invoiceId },
       });
 
       if (error) throw error;
