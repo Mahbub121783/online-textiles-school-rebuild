@@ -3,6 +3,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { InstructorSidebar } from '@/components/layout/InstructorSidebar';
 import { useInstructorRealtime } from '@/hooks/useRealtime';
+import NotificationBell from '@/components/layout/NotificationBell';
 
 const InstructorLayout = () => {
   const { user, roles, loading } = useAuth();
