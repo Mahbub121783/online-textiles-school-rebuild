@@ -363,12 +363,11 @@ const CourseDetail = () => {
               </Tabs>
             </div>
 
-            {/* Sticky Purchase Card */}
-            <div className="lg:w-80 shrink-0">
+            {/* Sticky Purchase Card — hidden on mobile when enrolled (fixed bar handles it) */}
+            <div className={`lg:w-80 shrink-0 ${isEnrolled ? 'hidden lg:block' : ''}`}>
               <div className="sticky top-20 bg-card border rounded-xl p-6 shadow-lg space-y-4">
                 {isEnrolled ? (
                   <>
-                    {/* Enrolled state — no price shown */}
                     <div className="text-center space-y-1">
                       <div className="inline-flex items-center gap-2 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 px-3 py-1.5 rounded-full text-sm font-semibold">
                         <Award className="h-4 w-4" /> Enrolled
