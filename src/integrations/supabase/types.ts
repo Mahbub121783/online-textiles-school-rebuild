@@ -869,43 +869,61 @@ export type Database = {
       }
       lessons: {
         Row: {
+          created_at: string | null
           description: string | null
           duration_minutes: number | null
           id: string
           instructor_notes: string | null
           is_preview: boolean | null
           lesson_type: string | null
+          live_class_platform: string | null
+          live_class_url: string | null
           resource_url: string | null
-          section_id: string
+          resources: Json | null
+          scheduled_unlock_at: string | null
+          section_id: string | null
           sort_order: number | null
+          status: string | null
           title: string
           video_platform: string | null
           video_url: string | null
         }
         Insert: {
+          created_at?: string | null
           description?: string | null
           duration_minutes?: number | null
           id?: string
           instructor_notes?: string | null
           is_preview?: boolean | null
           lesson_type?: string | null
+          live_class_platform?: string | null
+          live_class_url?: string | null
           resource_url?: string | null
-          section_id: string
+          resources?: Json | null
+          scheduled_unlock_at?: string | null
+          section_id?: string | null
           sort_order?: number | null
+          status?: string | null
           title: string
           video_platform?: string | null
           video_url?: string | null
         }
         Update: {
+          created_at?: string | null
           description?: string | null
           duration_minutes?: number | null
           id?: string
           instructor_notes?: string | null
           is_preview?: boolean | null
           lesson_type?: string | null
+          live_class_platform?: string | null
+          live_class_url?: string | null
           resource_url?: string | null
-          section_id?: string
+          resources?: Json | null
+          scheduled_unlock_at?: string | null
+          section_id?: string | null
           sort_order?: number | null
+          status?: string | null
           title?: string
           video_platform?: string | null
           video_url?: string | null
