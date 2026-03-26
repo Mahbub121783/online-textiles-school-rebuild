@@ -162,7 +162,6 @@ const CloudinarySettingsTab = () => {
       cloud_name: account.cloud_name,
       api_key: account.api_key,
       api_secret: account.api_secret,
-      upload_preset: account.upload_preset,
       is_primary: account.is_primary,
     });
     setModalOpen(true);
