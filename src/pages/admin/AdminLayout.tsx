@@ -3,6 +3,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { AdminSidebar } from '@/components/layout/AdminSidebar';
 import { useAdminRealtime } from '@/hooks/useRealtime';
+import NotificationBell from '@/components/layout/NotificationBell';
 
 const AdminLayout = () => {
   const { user, roles, loading } = useAuth();
