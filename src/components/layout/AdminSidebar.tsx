@@ -36,6 +36,7 @@ const cmsSubItems = [
 const setupSubItems = [
   { title: 'SMTP', url: '/admin/setup', icon: Mail },
   { title: 'Email Templates', url: '/admin/setup/email-templates', icon: FileText },
+  { title: 'Cloudinary', url: '/admin/setup/cloudinary', icon: Cloud },
 ];
 
 const paymentSubItems = [

@@ -1,8 +1,8 @@
 import { useState, useRef } from 'react';
-import { supabase } from '@/integrations/supabase/client';
 import { Upload, X, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+import { useCloudinaryUpload } from '@/hooks/useCloudinaryUpload';
 
 interface MediaUploaderProps {
   value?: string;
@@ -13,36 +13,30 @@ interface MediaUploaderProps {
 }
 
 const MediaUploader = ({ value, onChange, accept = 'image/*', label = 'Upload Image', aspectRatio }: MediaUploaderProps) => {
-  const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const { upload, uploading } = useCloudinaryUpload();
 
-  const upload = async (file: File) => {
-    setUploading(true);
-    const ext = file.name.split('.').pop();
-    const path = `uploads/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-    const { error } = await supabase.storage.from('media').upload(path, file);
-    if (error) {
-      toast.error('Upload failed: ' + error.message);
-      setUploading(false);
-      return;
+  const handleUpload = async (file: File) => {
+    try {
+      const result = await upload(file);
+      onChange(result.url);
+      toast.success('Uploaded!');
+    } catch {
+      // error already toasted by hook
     }
-    const { data: urlData } = supabase.storage.from('media').getPublicUrl(path);
-    onChange(urlData.publicUrl);
-    setUploading(false);
-    toast.success('Uploaded!');
   };
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setDragOver(false);
     const file = e.dataTransfer.files[0];
-    if (file) upload(file);
+    if (file) handleUpload(file);
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) upload(file);
+    if (file) handleUpload(file);
   };
 
   if (value) {

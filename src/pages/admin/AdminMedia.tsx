@@ -50,21 +50,30 @@ const AdminMedia = () => {
     setUploading(true);
 
     for (const file of Array.from(files)) {
-      const ext = file.name.split('.').pop();
-      const path = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+      try {
+        let publicUrl: string;
+        if (cloudinaryConfigured) {
+          const result = await cloudinaryUpload(file);
+          publicUrl = result.url;
+        } else {
+          const ext = file.name.split('.').pop();
+          const path = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+          const { error: uploadError } = await supabase.storage.from('media').upload(path, file);
+          if (uploadError) { toast.error(`Failed to upload ${file.name}`); continue; }
+          const { data } = supabase.storage.from('media').getPublicUrl(path);
+          publicUrl = data.publicUrl;
+        }
 
-      const { error: uploadError } = await supabase.storage.from('media').upload(path, file);
-      if (uploadError) { toast.error(`Failed to upload ${file.name}`); continue; }
-
-      const { data: { publicUrl } } = supabase.storage.from('media').getPublicUrl(path);
-
-      await supabase.from('media_library' as any).insert({
-        file_url: publicUrl,
-        file_name: file.name,
-        file_type: file.type,
-        file_size: file.size,
-        uploaded_by: user?.id,
-      });
+        await supabase.from('media_library' as any).insert({
+          file_url: publicUrl,
+          file_name: file.name,
+          file_type: file.type,
+          file_size: file.size,
+          uploaded_by: user?.id,
+        });
+      } catch {
+        toast.error(`Failed to upload ${file.name}`);
+      }
     }
 
     queryClient.invalidateQueries({ queryKey: ['admin-media'] });

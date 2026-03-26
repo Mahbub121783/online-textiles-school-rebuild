@@ -1,15 +1,18 @@
 import { useParams } from 'react-router-dom';
 import SmtpSettingsTab from './setup/SmtpSettingsTab';
 import EmailTemplatesTab from './setup/EmailTemplatesTab';
+import CloudinarySettingsTab from './setup/CloudinarySettingsTab';
 
 const tabComponents: Record<string, React.ComponentType> = {
   smtp: SmtpSettingsTab,
   'email-templates': EmailTemplatesTab,
+  cloudinary: CloudinarySettingsTab,
 };
 
 const tabTitles: Record<string, string> = {
   smtp: 'SMTP Configuration',
   'email-templates': 'Email Templates',
+  cloudinary: 'Cloudinary Settings',
 };
 
 const AdminSetup = () => {
