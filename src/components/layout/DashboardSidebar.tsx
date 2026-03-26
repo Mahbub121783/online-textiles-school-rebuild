@@ -51,6 +51,9 @@ export function DashboardSidebar() {
               </div>
               <p className="mt-2 font-heading font-semibold text-sm truncate">{profile?.full_name || 'Student'}</p>
               <p className="text-xs text-muted-foreground truncate">{profile?.roll_id}</p>
+              <div className="mt-3">
+                <ProfileCompletenessWidget compact />
+              </div>
             </div>
           )}
           <SidebarGroupLabel>Dashboard</SidebarGroupLabel>
