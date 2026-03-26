@@ -201,17 +201,22 @@ const Checkout = () => {
       } as any);
       if (orderError) throw orderError;
 
-      // Create order items
+      // Create order items — MUST check for errors
       const orderItems = items.map((item) => ({
         order_id: orderId,
         item_id: item.id,
         item_type: item.type,
         price: item.discount_price ?? item.price,
       }));
-      await supabase.from('order_items').insert(orderItems);
+      const { error: itemsError } = await supabase.from('order_items').insert(orderItems);
+      if (itemsError) {
+        // Rollback: delete the order
+        await supabase.from('orders').delete().eq('id', orderId);
+        throw new Error(`Failed to save order items: ${itemsError.message}`);
+      }
 
-      // Create invoice
-      await supabase.from('invoices' as any).insert({
+      // Create invoice — MUST check for errors
+      const { error: invoiceError } = await supabase.from('invoices' as any).insert({
         invoice_number: generateInvoiceNumber(),
         order_id: orderId,
         user_id: user.id,
