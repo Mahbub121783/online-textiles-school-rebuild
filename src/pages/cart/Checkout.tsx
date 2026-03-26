@@ -328,14 +328,15 @@ const Checkout = () => {
 
   const update = (field: string, value: string) => setFormData(prev => ({ ...prev, [field]: value }));
 
-  const sendMoneyGateways = getSendMoneyGateways();
+  const manualMethodIcons: Record<string, { icon: React.ReactNode; color: string }> = {
+    bkash: { icon: <Smartphone className="h-5 w-5" />, color: 'text-pink-600' },
+    nagad: { icon: <Smartphone className="h-5 w-5" />, color: 'text-orange-600' },
+    rocket: { icon: <Smartphone className="h-5 w-5" />, color: 'text-purple-600' },
+  };
   const gatewayIcons: Record<string, React.ReactNode> = {
-    bkash: <Smartphone className="h-5 w-5 text-pink-600" />,
-    nagad: <Smartphone className="h-5 w-5 text-orange-600" />,
-    rocket: <Smartphone className="h-5 w-5 text-purple-600" />,
     bank: <Building2 className="h-5 w-5 text-primary" />,
     uddoktapay: <CreditCard className="h-5 w-5 text-primary" />,
-    sslcommerz: <CreditCard className="h-5 w-5 text-green-600" />,
+    sslcommerz: <CreditCard className="h-5 w-5 text-primary" />,
   };
 
   return (
