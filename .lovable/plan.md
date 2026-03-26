@@ -1,103 +1,87 @@
 
 
-## Plan: CMS Refinement, Instructor Parity, and Student Experience Upgrade
+## Plan: Advanced Certificate Management System
 
-### Critical Issues Found
+### Overview
+Rebuild the certificate system from a static template picker into a full-featured certificate builder with background image upload, draggable field positioning, download condition rules, course assignment, PDF generation, download tracking, and live preview.
 
-1. **CourseDetail.tsx uses hardcoded mock data** — never fetches from Supabase. Students see a fake course regardless of the slug. This is the most critical bug.
-2. **Instructor portal missing CMS features** — Admin CMS has Lessons library, Gradebook, and Certificates tabs. Instructors have none of these, so they cannot manage standalone lessons, view student grades, or issue certificates.
-3. **Realtime coverage gaps** — Instructor realtime does not listen for `lessons`, `quizzes`, `assignments`, `quiz_attempts`, or `assignment_submissions` changes. Student realtime does not listen for `lesson_progress` or `certificates`.
-4. **No Q&A / Discussion system** — Notification types reference `qa_answered` but no Q&A table or UI exists anywhere.
-5. **Student "Continue Learning" always goes to course detail page** — should navigate directly to the last-played or next-uncompleted lesson.
+### Database Changes
 
----
+**New table: `certificate_templates`**
+- `id`, `name`, `background_url` (uploaded PNG/JPG), `fields_config` (JSONB — positions/visibility of each dynamic field), `download_rule` (enum: `gradebook_pass`, `course_complete`, `anytime`), `min_score_pct` (integer, used when rule = `gradebook_pass`), `custom_texts` (JSONB — extra text lines), `created_by`, `created_at`, `updated_at`
 
-### Changes
+**Alter `courses` table** — the existing `certificate_template_id` column (integer) needs to reference templates. We'll add a new UUID column `cert_template_id` referencing `certificate_templates`.
 
-#### 1. Rewrite CourseDetail.tsx — Fetch Real Data from Supabase
-- Fetch course by slug from `courses` table with joined `categories`, `user_profiles` (instructor)
-- Fetch `course_sections` with nested `lessons` for the curriculum tab
-- Fetch `reviews` for the reviews tab
-- Show real enrollment status; if enrolled, show "Continue Learning" button that links to the first uncompleted lesson
-- Show real instructor profile, real ratings, real lesson counts
+**Alter `certificates` table** — add:
+- `download_count` (integer, default 0)
+- `template_snapshot` (JSONB — frozen copy of template at issue time for consistency)
+- `downloaded_at` (timestamptz, last download time)
 
-#### 2. Add Missing CMS Routes to Instructor Portal
-Add new sidebar items and routes for:
-- **Lessons Library** (`/instructor/lessons`) — reuse or adapt `LessonMakerTab` so instructors can manage their standalone lesson library
-- **Gradebook** (`/instructor/gradebook`) — reuse `GradebookTab` scoped to the instructor's courses
-- **Certificates** (`/instructor/certificates`) — view certificates issued for their courses
+RLS: admins/instructors manage templates; students read their own certificates.
 
-Update `InstructorSidebar.tsx` to include these 3 new nav items.
-Update `InstructorLayout` routes in `App.tsx`.
+### Admin Certificate Builder (Rewrite `AdminCertificates.tsx`)
 
-#### 3. Create Q&A Discussion System
-**Database migration** — new `discussions` table:
-```sql
-CREATE TABLE public.discussions (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  course_id uuid NOT NULL,
-  lesson_id uuid,
-  user_id uuid NOT NULL,
-  parent_id uuid,           -- for threaded replies
-  content text NOT NULL,
-  is_answered boolean DEFAULT false,
-  created_at timestamptz DEFAULT now()
-);
--- RLS: enrolled students + instructor + admin can read/write
-```
+**Three-tab layout:**
 
-**UI Integration:**
-- Add "Q&A" tab in `LessonPlayer.tsx` — students can ask questions per lesson
-- Add "Q&A" tab in the instructor's course view to see and answer questions
-- When instructor replies, auto-notify the student via `qa_answered` notification
+1. **Templates Tab** — list all saved templates with thumbnail preview, course assignment count, total downloads. Create/Edit/Delete actions.
 
-#### 4. Expand Realtime Coverage
-**Instructor realtime** — add listeners for:
-- `lessons` — invalidate `['instructor-lessons']`
-- `quizzes` — invalidate `['instructor-quizzes']`
-- `assignments` — invalidate `['instructor-assignments']`
-- `quiz_attempts` — invalidate `['quiz-attempt-counts']`
-- `assignment_submissions` — invalidate `['instructor-submissions']`
-- `discussions` — invalidate `['course-discussions']`
+2. **Builder Tab** (the core feature):
+   - **Left panel — Settings:**
+     - Template name input
+     - Background image uploader (PNG/JPG/JPEG) via Cloudinary
+     - Download rule selector: "Based on Gradebook Score" / "Course Completion Only" / "Always Available"
+     - If gradebook-based: minimum score percentage slider (connected to gradebook weighted scoring logic)
+     - Course assignment multi-select (which courses use this template)
+   - **Right panel — Visual Editor:**
+     - Shows uploaded background image as canvas (landscape A4 aspect ratio)
+     - Overlay draggable/repositionable field blocks: Student Name, Certificate Number, Course Title, Completion Date, Instructor Signature, Custom Text fields
+     - Each field has: position (x%, y%), font size, font color, font weight controls
+     - Live preview updates as fields are moved/configured
+   - **Preview button** — renders the certificate as it would appear in PDF with sample data
 
-**Student realtime** — add listeners for:
-- `lesson_progress` — invalidate `['lesson-progress']`
-- `certificates` — invalidate `['cert-count']`
-- `discussions` — invalidate `['lesson-discussions']`
+3. **Issued Certificates Tab** — table of all issued certificates across all courses with: student name, course, template used, score, issued date, download count. Filterable by course.
 
-#### 5. Student Experience Improvements
-- **Smart "Continue Learning"** button on dashboard: navigate to `/learn/{slug}/{nextLessonId}` based on `lesson_progress` data (find first uncompleted lesson)
-- **Course progress detail**: clicking a course card on MyCourses shows sections with checkmarks per lesson
-- **Recently completed badge animation** on dashboard overview
+### PDF Download System
 
-#### 6. UI Polish
-- Add loading skeletons (Skeleton component) to CourseDetail, MyCourses cards, and dashboard stats instead of plain "Loading..." text
-- Add empty state illustrations to Q&A tabs
-- Consistent card hover effects across all portals
+- Use `html-to-canvas` + `jsPDF` (or pure canvas approach) to render the certificate client-side:
+  - Load background image onto canvas
+  - Overlay text fields at stored x/y positions with configured fonts
+  - Export as PDF (A4 landscape)
+- Download button on student `CertificatesPage.tsx`:
+  - Check download eligibility based on template's `download_rule`:
+    - `gradebook_pass`: fetch student's gradebook final score, compare to `min_score_pct`
+    - `course_complete`: check `enrollments.completed_at` is not null
+    - `anytime`: always allowed
+  - Profile completeness check remains (100% required)
+  - Increment `download_count` on successful download
+- Preview mode in admin builder uses same rendering pipeline with sample data
 
----
+### Instructor Certificates Page Update
 
-### Files to Create/Edit
+- Show templates assigned to their courses
+- View issued certificates for their courses with download stats
+- Can preview how the certificate looks for their course
+
+### Student Certificates Page Update
+
+- Show eligibility status per certificate (why locked: profile incomplete, score too low, course not finished)
+- Download as PDF button (generates on-the-fly using template config)
+- Show download count per certificate
+
+### Files
 
 | Action | File | Purpose |
 |--------|------|---------|
-| Migration | SQL | Create `discussions` table + RLS |
-| Rewrite | `src/pages/courses/CourseDetail.tsx` | Fetch real data from Supabase |
-| Create | `src/pages/instructor/InstructorLessons.tsx` | Lesson library for instructors |
-| Create | `src/pages/instructor/InstructorGradebook.tsx` | Gradebook scoped to instructor |
-| Create | `src/pages/instructor/InstructorCertificates.tsx` | Certificates for instructor's courses |
-| Edit | `src/components/layout/InstructorSidebar.tsx` | Add Lessons, Gradebook, Certificates nav |
-| Edit | `src/App.tsx` | Add instructor routes + lazy imports |
-| Edit | `src/hooks/useRealtime.ts` | Expand all 3 realtime hooks |
-| Edit | `src/pages/learn/LessonPlayer.tsx` | Add Q&A tab |
-| Edit | `src/pages/dashboard/DashboardOverview.tsx` | Smart continue-learning navigation |
-| Edit | `src/pages/dashboard/MyCourses.tsx` | Direct lesson navigation |
+| Migration | SQL | Create `certificate_templates`, alter `certificates` + `courses` |
+| Rewrite | `src/pages/admin/AdminCertificates.tsx` | Full 3-tab certificate management with visual builder |
+| Create | `src/lib/certificateRenderer.ts` | Canvas-based PDF generation utility |
+| Edit | `src/pages/dashboard/CertificatesPage.tsx` | Add eligibility logic + PDF download |
+| Edit | `src/pages/instructor/InstructorCertificates.tsx` | Add template preview + download stats |
 
 ### Implementation Sequence
-1. Database migration (discussions table)
-2. Rewrite CourseDetail to use real Supabase data
-3. Add instructor CMS routes (Lessons, Gradebook, Certificates)
-4. Build Q&A discussion UI in LessonPlayer + instructor view
-5. Expand realtime hooks
-6. Student UX improvements (smart continue, progress detail)
+1. Database migration (new table + alter existing)
+2. Create `certificateRenderer.ts` (canvas + jsPDF PDF generation)
+3. Rewrite `AdminCertificates.tsx` with 3-tab layout and visual builder
+4. Update student `CertificatesPage.tsx` with eligibility + PDF download
+5. Update instructor certificates with stats
 
