@@ -240,6 +240,48 @@ export type Database = {
           },
         ]
       }
+      cloudinary_accounts: {
+        Row: {
+          api_key: string
+          api_secret: string
+          cloud_name: string
+          created_at: string | null
+          id: string
+          is_primary: boolean | null
+          nickname: string
+          status: string | null
+          updated_at: string | null
+          upload_preset: string
+          usage_pct: number | null
+        }
+        Insert: {
+          api_key?: string
+          api_secret?: string
+          cloud_name: string
+          created_at?: string | null
+          id?: string
+          is_primary?: boolean | null
+          nickname: string
+          status?: string | null
+          updated_at?: string | null
+          upload_preset: string
+          usage_pct?: number | null
+        }
+        Update: {
+          api_key?: string
+          api_secret?: string
+          cloud_name?: string
+          created_at?: string | null
+          id?: string
+          is_primary?: boolean | null
+          nickname?: string
+          status?: string | null
+          updated_at?: string | null
+          upload_preset?: string
+          usage_pct?: number | null
+        }
+        Relationships: []
+      }
       coupon_usages: {
         Row: {
           coupon_id: string | null
@@ -831,6 +873,50 @@ export type Database = {
           uploaded_by?: string | null
         }
         Relationships: []
+      }
+      media_references: {
+        Row: {
+          cloudinary_account_id: string | null
+          created_at: string | null
+          fallback_url: string | null
+          id: string
+          owner_id: string | null
+          owner_type: string
+          public_id: string | null
+          storage_source: string
+          url: string
+        }
+        Insert: {
+          cloudinary_account_id?: string | null
+          created_at?: string | null
+          fallback_url?: string | null
+          id?: string
+          owner_id?: string | null
+          owner_type?: string
+          public_id?: string | null
+          storage_source?: string
+          url: string
+        }
+        Update: {
+          cloudinary_account_id?: string | null
+          created_at?: string | null
+          fallback_url?: string | null
+          id?: string
+          owner_id?: string | null
+          owner_type?: string
+          public_id?: string | null
+          storage_source?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_references_cloudinary_account_id_fkey"
+            columns: ["cloudinary_account_id"]
+            isOneToOne: false
+            referencedRelation: "cloudinary_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       menus: {
         Row: {
