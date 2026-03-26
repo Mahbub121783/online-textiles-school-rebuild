@@ -93,7 +93,7 @@ const AssignmentTab = () => {
     if (a) {
       setForm({ title: a.title, course_id: a.course_id, description: a.description || '', instructions: a.instructions || '', max_score: String(a.max_score || 100), due_days: String(a.due_days || 7), is_published: a.is_published ?? false });
     } else {
-      setForm({ title: '', course_id: courses[0]?.id || '', description: '', instructions: '', max_score: '100', due_days: '7', is_published: false });
+      setForm({ title: '', course_id: '', description: '', instructions: '', max_score: '100', due_days: '7', is_published: false });
     }
     setEditDialog({ open: true, assignment: a });
   };
