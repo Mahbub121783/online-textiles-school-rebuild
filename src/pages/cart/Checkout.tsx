@@ -258,9 +258,31 @@ const Checkout = () => {
 
       // Send Money / Manual / Bank payment -- order stays pending for admin verification
       if ((isManualPayment || paymentMethod === 'bank') && total > 0) {
+        // Notify the user
+        await supabase.from('notifications').insert({
+          user_id: user.id,
+          type: 'order',
+          title: 'Order Placed',
+          message: `Your order #${orderId.slice(0, 8)} has been placed and is pending verification.`,
+          link: '/dashboard/orders',
+        });
+
+        // Notify admins
+        const { data: adminRoles } = await supabase.from('user_roles').select('user_id').in('role', ['admin', 'super_admin']);
+        if (adminRoles?.length) {
+          const adminNotifications = adminRoles.map((r: any) => ({
+            user_id: r.user_id,
+            type: 'order',
+            title: 'New Order Received',
+            message: `New order #${orderId.slice(0, 8)} from ${formData.fullName} requires verification.`,
+            link: '/admin/orders',
+          }));
+          await supabase.from('notifications').insert(adminNotifications);
+        }
+
         clearCart();
         toast.success('Order placed! Your payment will be verified by admin.');
-        navigate('/dashboard');
+        navigate('/dashboard/orders');
         return;
       }
 
