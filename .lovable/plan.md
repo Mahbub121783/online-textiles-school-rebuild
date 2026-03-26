@@ -1,54 +1,66 @@
 
 
-## Plan: Student Dashboard Enhancement — Certificates, Quizzes, Assignments
+## Plan: File-Type Routing for Cloudinary Accounts & Supabase Storage Removal
 
-### What exists now
-- All three tabs (Certificates, Quizzes, Assignments) already exist in sidebar navigation and have dedicated pages
-- Quizzes and Assignments show flat tables without course grouping, no locking, no deadlines
-- Certificates show cards with eligibility checks but no detailed "what's missing" breakdown per course
-- `lesson_progress` table tracks `completed`, `completed_at` per lesson per user
-- Quizzes have `lesson_id` (linked lesson prerequisite) and `section_id`
-- Assignments have `section_id` and `due_days` (relative deadline) but no absolute deadline display
-- No content locking logic exists — quizzes/assignments are always accessible
+### Overview
+Add a `file_category` column to `cloudinary_accounts` so each account handles a specific file type (images, documents, video). Update the edge function to route uploads by file extension. Remove the Supabase Storage fallback — Cloudinary becomes the sole storage layer, with `media_references` storing only URLs/metadata.
 
-### Changes
+### Database Changes
 
-#### 1. Certificates Page — Enhanced Status Display
-**File: `src/pages/dashboard/CertificatesPage.tsx`**
-- Show ALL enrolled courses (not just issued certificates) — fetch enrollments with course data
-- For each enrolled course: show certificate status as one of:
-  - **Earned** (certificate exists) — show download button with current eligibility logic
-  - **Not Passed** — show specific missing requirements: "Quiz score 45% (need 60%)", "Course 70% complete (need 100%)", "Profile 85% complete (need 100%)"
-  - **In Progress** — show progress bar toward completion
-- Group into two sections: "Earned Certificates" and "Pending Certificates"
-- Each course card shows: course thumbnail, title, progress %, quiz/assignment scores, and a clear status badge
+**Alter `cloudinary_accounts`**: Add `file_category` column.
+```sql
+ALTER TABLE cloudinary_accounts 
+  ADD COLUMN file_category text NOT NULL DEFAULT 'images';
+-- values: 'images', 'documents', 'video'
+```
 
-#### 2. Quizzes Page — Course Grouping, Locking, Deadlines
-**File: `src/pages/dashboard/QuizzesPage.tsx`**
-- **Course-based grouping**: Group quizzes by course using accordion/collapsible sections with course title headers
-- **Prerequisite locking**: For quizzes with `lesson_id`, fetch `lesson_progress` to check if that lesson is completed. If not, show a Lock icon with "Complete lesson first" message and disable the Start button
-- **Dynamic deadline**: Use quiz `created_at` + any course-level timing to show relative time remaining. For quizzes linked to lessons with `scheduled_unlock_at`, show countdown timer ("Unlocks in 2d 5h" or "Due in 3 days")
-- **Card-based UI** instead of plain table — each quiz card shows: title, course name, lock status, best score badge, time limit, deadline countdown, and action button
+No other schema changes needed. The `media_references` table already stores URLs and metadata.
 
-#### 3. Assignments Page — Course Grouping, Locking, Deadlines
-**File: `src/pages/dashboard/AssignmentsPage.tsx`**
-- **Course-based grouping**: Same accordion pattern as quizzes, grouped by course
-- **Prerequisite locking**: Assignments linked via `section_id` to a course section — check if all lessons in that section are completed via `lesson_progress`. If not, lock with specific message
-- **Dynamic deadline**: Use `due_days` field from assignments table. Calculate deadline as enrollment date + `due_days`. Show countdown: "Due in 5 days", "Overdue by 2 days" with color coding (green > 3 days, amber 1-3 days, red overdue)
-- **Card-based UI**: Assignment cards with course grouping, status badges, score display, deadline countdown, and submission action
+### Edge Function: `cloudinary-proxy/index.ts`
 
-#### 4. Data Fetching — Shared Lesson Progress Hook
-**File: `src/hooks/useLessonProgress.ts` (new)**
-- Reusable hook that fetches all `lesson_progress` records for the current user
-- Returns a Map of `lesson_id -> { completed, completed_at }` for fast lookup
-- Used by both QuizzesPage and AssignmentsPage for lock checks
+**File-type routing logic:**
+- Detect file extension from `file_name`
+- Map extension to category:
+  - `images`: svg, webp, jpg, jpeg, png, gif, tiff
+  - `documents`: pdf, pptx, ppt, doc, docx, ai
+  - `video`: mp4, avi, mov, mkv, webm, flv, wmv, m4v, 3gp
+- Filter active accounts by matching `file_category`
+- If no accounts match the category, fall back to any active account (primary first)
+- Use correct Cloudinary upload endpoint per category:
+  - Images: `/image/upload`
+  - Documents: `/raw/upload`
+  - Video: `/video/upload`
+- **Remove Supabase Storage fallback upload entirely** — no more parallel copy to the `media` bucket
+- `fallback_url` field in response becomes null (kept for backward compatibility)
 
-### No database changes needed
-All required columns exist: `lesson_progress.completed`, `quizzes.lesson_id`, `assignments.due_days`, `assignments.section_id`, `enrollments.completed_at/progress_pct`.
+### Admin UI: `CloudinarySettingsTab.tsx`
+
+**Add file category selector to account form:**
+- Dropdown with three options: Images, Documents & Graphics, Video
+- Show category badge in the accounts table alongside status
+- Update the info card text: replace "Zero-Break Fallback Architecture" with "Category-Based Routing" explanation
+- Show which categories have assigned accounts (warning if any category has zero active accounts)
+
+### Upload Hook: `useCloudinaryUpload.ts`
+
+No changes needed — it already passes `file_name` and `file_type` to the edge function. The routing is server-side.
+
+### Media Library: `AdminMedia.tsx`
+
+Minor: remove any references to Supabase Storage deletion logic in `deleteMutation` (currently does `supabase.storage.from('media').remove()`). Deletion should only remove the `media_library` row (and optionally call Cloudinary destroy via the proxy).
+
+### Files to Modify
+
+| Action | File | Purpose |
+|--------|------|---------|
+| Migration | SQL | Add `file_category` to `cloudinary_accounts` |
+| Rewrite | `supabase/functions/cloudinary-proxy/index.ts` | Category routing, correct upload endpoints, remove Supabase Storage fallback |
+| Edit | `src/pages/admin/setup/CloudinarySettingsTab.tsx` | Category selector in form, category badge in table, updated info card |
+| Edit | `src/pages/admin/AdminMedia.tsx` | Remove Supabase Storage deletion from delete flow |
 
 ### Implementation Sequence
-1. Create `useLessonProgress` hook
-2. Rewrite QuizzesPage with grouping, locking, deadlines
-3. Rewrite AssignmentsPage with grouping, locking, deadlines
-4. Enhance CertificatesPage with per-course status breakdown
+1. Database migration — add `file_category` column
+2. Rewrite edge function with category routing and no Supabase fallback
+3. Update CloudinarySettingsTab with category UI
+4. Update AdminMedia to remove storage deletion logic
 
