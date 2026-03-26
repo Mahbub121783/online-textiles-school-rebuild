@@ -227,7 +227,7 @@ const QuizPlayer = () => {
 
   const q = questions[currentQ];
   const options: string[] = q?.options ? (Array.isArray(q.options) ? q.options : JSON.parse(q.options as string)) : [];
-  const seqItems: string[] = q?.sequence_items ? (Array.isArray(q.sequence_items) ? q.sequence_items : []) : [];
+  const seqItems: string[] = q?.sequence_items ? (Array.isArray(q.sequence_items) ? q.sequence_items.map(String) : []) : [];
 
   const formatTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
 
