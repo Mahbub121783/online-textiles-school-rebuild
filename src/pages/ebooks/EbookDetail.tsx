@@ -51,28 +51,9 @@ const EbookDetail = () => {
     },
   });
 
-  const handleReadNow = async () => {
-    if (!ebook || !user) return;
-    setLoadingReader(true);
-    try {
-      // Step 1: Generate a short-lived token
-      const { data: tokenData, error: tokenError } = await supabase.functions.invoke('ebook-secure-access', {
-        body: { action: 'generate_token', ebook_id: ebook.id },
-      });
-      if (tokenError || tokenData?.error) throw new Error(tokenData?.error || tokenError?.message || 'Token generation failed');
-
-      // Step 2: Use token to get secure file URL
-      const { data: fileData, error: fileError } = await supabase.functions.invoke('ebook-secure-access', {
-        body: { action: 'access_file', ebook_id: ebook.id, token: tokenData.token },
-      });
-      if (fileError || fileData?.error) throw new Error(fileData?.error || fileError?.message || 'File access failed');
-
-      setSecureUrl(fileData.url);
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
-    } finally {
-      setLoadingReader(false);
-    }
+  const handleReadNow = () => {
+    if (!ebook) return;
+    navigate(`/read/${ebook.id}`);
   };
 
   if (isLoading) {
