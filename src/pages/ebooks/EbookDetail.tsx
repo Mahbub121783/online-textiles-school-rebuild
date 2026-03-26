@@ -152,6 +152,14 @@ const EbookDetail = () => {
               )}
               {ebook.page_count && <p className="text-sm text-muted-foreground">{ebook.page_count} pages</p>}
 
+              {ebook.tags && ebook.tags.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {ebook.tags.map((t: string) => (
+                    <span key={t} className="text-xs bg-muted px-2 py-0.5 rounded-full">{t}</span>
+                  ))}
+                </div>
+              )}
+
               {isPurchased ? (
                 <>
                   <div className="inline-flex items-center gap-2 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 px-3 py-1.5 rounded-full text-sm font-semibold">
