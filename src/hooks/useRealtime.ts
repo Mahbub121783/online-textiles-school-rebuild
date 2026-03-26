@@ -166,6 +166,16 @@ export function useStudentRealtime() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'wallets' }, () => {
         queryClient.invalidateQueries({ queryKey: ['wallet'] });
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'lesson_progress' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['lesson-progress'] });
+        queryClient.invalidateQueries({ queryKey: ['enrollments'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'certificates' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['cert-count'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'discussions' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['lesson-discussions'] });
+      })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, () => {
         queryClient.invalidateQueries({ queryKey: ['notifications'] });
       })
