@@ -15,25 +15,36 @@ import { toast } from '@/hooks/use-toast';
 
 const EbookCatalog = () => {
   const [search, setSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
   const navigate = useNavigate();
   const { addItem, items } = useCartStore();
+
+  const { data: categories = [] } = useQuery({
+    queryKey: ['ebook-categories'],
+    queryFn: async () => {
+      const { data } = await supabase.from('categories').select('id, name').order('sort_order');
+      return data ?? [];
+    },
+  });
 
   const { data: ebooks = [], isLoading } = useQuery({
     queryKey: ['ebooks'],
     queryFn: async () => {
       const { data } = await supabase
         .from('ebooks')
-        .select('*, categories(name)')
+        .select('id, title, slug, author, cover_url, price, discount_price, page_count, category_id, tags, categories(name)')
         .eq('is_published', true)
         .order('created_at', { ascending: false });
       return data ?? [];
     },
   });
 
-  const filtered = ebooks.filter((eb: any) =>
-    eb.title.toLowerCase().includes(search.toLowerCase()) ||
-    eb.author?.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = ebooks.filter((eb: any) => {
+    const matchesSearch = eb.title.toLowerCase().includes(search.toLowerCase()) ||
+      eb.author?.toLowerCase().includes(search.toLowerCase());
+    const matchesCategory = !selectedCategory || eb.category_id === selectedCategory;
+    return matchesSearch && matchesCategory;
+  });
 
   const handleAddToCart = (ebook: any) => {
     addItem({
@@ -71,11 +82,21 @@ const EbookCatalog = () => {
           </div>
         </div>
         <div className="container py-6">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="relative flex-1 max-w-md">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-6">
+            <div className="relative flex-1 max-w-md w-full">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input placeholder="Search eBooks..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
             </div>
+            <select
+              value={selectedCategory ?? ''}
+              onChange={(e) => setSelectedCategory(e.target.value ? Number(e.target.value) : null)}
+              className="border rounded-md px-3 py-2 text-sm bg-background text-foreground"
+            >
+              <option value="">All Categories</option>
+              {categories.map((cat: any) => (
+                <option key={cat.id} value={cat.id}>{cat.name}</option>
+              ))}
+            </select>
           </div>
 
           {isLoading ? (

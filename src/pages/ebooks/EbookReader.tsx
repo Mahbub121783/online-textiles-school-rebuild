@@ -12,7 +12,6 @@ import {
 } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
 
-// Set worker
 pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
 
 type ReadingMode = 'light' | 'dark' | 'sepia';
@@ -33,6 +32,7 @@ const EbookReader = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const pdfDocRef = useRef<any>(null);
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
 
   const [loadingState, setLoadingState] = useState<'auth' | 'loading' | 'ready' | 'error'>('auth');
   const [errorMsg, setErrorMsg] = useState('');
@@ -48,6 +48,7 @@ const EbookReader = () => {
   const [newNote, setNewNote] = useState('');
   const [pageInput, setPageInput] = useState('');
   const [rendering, setRendering] = useState(false);
+  const [pageTransition, setPageTransition] = useState(false);
 
   // DRM: block right-click, printing, text selection
   useEffect(() => {
@@ -87,16 +88,7 @@ const EbookReader = () => {
         throw new Error(tokenData?.error || tokenError?.message || 'Token generation failed');
       }
 
-      // Step 2: Stream file bytes
-      const { data: fileData, error: fileError } = await supabase.functions.invoke(
-        'ebook-secure-access',
-        {
-          body: { action: 'stream_file', ebook_id: ebookId, token: tokenData.token },
-        }
-      );
-
-      // The response comes as binary — need to handle manually
-      // supabase.functions.invoke returns parsed JSON for JSON, but for binary we need raw fetch
+      // Step 2: Stream file bytes via raw fetch (never use supabase.functions.invoke for binary)
       const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
       const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
       const session = (await supabase.auth.getSession()).data.session;
@@ -116,46 +108,20 @@ const EbookReader = () => {
       });
 
       if (!response.ok) {
-        // First token was consumed by supabase.functions.invoke attempt, generate new one
-        const { data: tokenData2 } = await supabase.functions.invoke(
-          'ebook-secure-access',
-          { body: { action: 'generate_token', ebook_id: ebookId } }
-        );
-
-        const response2 = await fetch(`${supabaseUrl}/functions/v1/ebook-secure-access`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${session?.access_token}`,
-            'apikey': supabaseKey,
-          },
-          body: JSON.stringify({
-            action: 'stream_file',
-            ebook_id: ebookId,
-            token: tokenData2.token,
-          }),
-        });
-
-        if (!response2.ok) {
-          const errJson = await response2.json().catch(() => ({}));
-          throw new Error(errJson.error || 'Failed to load ebook');
-        }
-
-        const arrayBuffer = await response2.arrayBuffer();
-        const title = decodeURIComponent(response2.headers.get('X-Ebook-Title') || 'eBook');
-        setEbookTitle(title);
-        await initPdf(new Uint8Array(arrayBuffer));
-      } else {
-        const contentType = response.headers.get('Content-Type') || '';
-        if (contentType.includes('application/json')) {
-          const errJson = await response.json();
-          throw new Error(errJson.error || 'Unexpected response');
-        }
-        const arrayBuffer = await response.arrayBuffer();
-        const title = decodeURIComponent(response.headers.get('X-Ebook-Title') || 'eBook');
-        setEbookTitle(title);
-        await initPdf(new Uint8Array(arrayBuffer));
+        const errJson = await response.json().catch(() => ({}));
+        throw new Error(errJson.error || 'Failed to load ebook');
       }
+
+      const contentType = response.headers.get('Content-Type') || '';
+      if (contentType.includes('application/json')) {
+        const errJson = await response.json();
+        throw new Error(errJson.error || 'Unexpected response');
+      }
+
+      const arrayBuffer = await response.arrayBuffer();
+      const title = decodeURIComponent(response.headers.get('X-Ebook-Title') || 'eBook');
+      setEbookTitle(title);
+      await initPdf(new Uint8Array(arrayBuffer));
     } catch (err: any) {
       setLoadingState('error');
       setErrorMsg(err.message || 'Failed to load ebook');
@@ -183,7 +149,6 @@ const EbookReader = () => {
       setBrightness(progress?.brightness || 100);
       setNotes((progress?.notes as unknown as NoteItem[]) || []);
 
-      // Save total pages if first time
       if (!progress) {
         await supabase.from('ebook_reading_progress').insert({
           ebook_id: ebookId!,
@@ -281,16 +246,46 @@ const EbookReader = () => {
     return () => window.removeEventListener('keydown', handleKey);
   }, [currentPage, totalPages]);
 
+  // Touch/swipe navigation
+  const handleTouchStart = (e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY, time: Date.now() };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (!touchStartRef.current) return;
+    const touch = e.changedTouches[0];
+    const dx = touch.clientX - touchStartRef.current.x;
+    const dy = touch.clientY - touchStartRef.current.y;
+    const dt = Date.now() - touchStartRef.current.time;
+    touchStartRef.current = null;
+
+    // Minimum 50px horizontal swipe, less than 100px vertical, within 500ms
+    if (Math.abs(dx) > 50 && Math.abs(dy) < 100 && dt < 500) {
+      if (dx < 0) goNext();
+      else goPrev();
+    }
+  };
+
+  const changePage = (newPage: number) => {
+    if (newPage < 1 || newPage > totalPages || newPage === currentPage) return;
+    setPageTransition(true);
+    setTimeout(() => {
+      setCurrentPage(newPage);
+      setTimeout(() => setPageTransition(false), 200);
+    }, 150);
+  };
+
   const goNext = () => {
-    if (currentPage < totalPages) setCurrentPage((p) => p + 1);
+    if (currentPage < totalPages) changePage(currentPage + 1);
   };
   const goPrev = () => {
-    if (currentPage > 1) setCurrentPage((p) => p - 1);
+    if (currentPage > 1) changePage(currentPage - 1);
   };
   const goToPage = () => {
     const p = parseInt(pageInput);
     if (p >= 1 && p <= totalPages) {
-      setCurrentPage(p);
+      changePage(p);
       setPageInput('');
     }
   };
@@ -438,15 +433,17 @@ const EbookReader = () => {
 
       {/* Main reading area */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Canvas container */}
+        {/* Canvas container with touch support */}
         <div
           ref={containerRef}
           className="flex-1 flex items-center justify-center overflow-auto p-4 cursor-pointer"
           onClick={() => setShowControls((s) => !s)}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
         >
           <canvas
             ref={canvasRef}
-            className="max-w-full max-h-full shadow-2xl rounded-sm"
+            className={`max-w-full max-h-full shadow-2xl rounded-sm transition-opacity duration-200 ${pageTransition ? 'opacity-0' : 'opacity-100'}`}
             style={{ userSelect: 'none', pointerEvents: 'none' }}
           />
         </div>
@@ -499,7 +496,6 @@ const EbookReader = () => {
       {/* Bottom navigation bar */}
       {showControls && (
         <footer className={`border-t px-3 py-2 backdrop-blur-md ${controlBg[readingMode]}`}>
-          {/* Progress bar */}
           <Progress value={progressPct} className="h-1.5 mb-2" />
 
           <div className="flex items-center justify-between gap-2">
