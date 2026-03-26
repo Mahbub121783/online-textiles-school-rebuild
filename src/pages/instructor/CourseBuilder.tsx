@@ -33,8 +33,9 @@ const CourseBuilder = () => {
     intro_video_url: '', meta_title: '', meta_description: '', og_image_url: '',
     max_students: '', is_public: true, content_drip_enabled: false,
     certificate_threshold_pct: '100', revenue_share_pct: '70',
-    review_status: 'draft',
+    review_status: 'draft', cert_template_id: '',
   });
+  const [certSearch, setCertSearch] = useState('');
 
   const { data: categories = [] } = useQuery({
     queryKey: ['categories'],
