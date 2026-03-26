@@ -256,9 +256,9 @@ const EbookReader = () => {
           reading_mode: readingMode,
           font_size: fontSize,
           brightness,
-          notes,
+          notes: notes as unknown as any,
           updated_at: new Date().toISOString(),
-        }, { onConflict: 'user_id,ebook_id' });
+        } as any, { onConflict: 'user_id,ebook_id' });
     }, 800);
   }, [currentPage, totalPages, readingMode, fontSize, brightness, notes, user, ebookId]);
 
