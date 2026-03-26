@@ -417,7 +417,7 @@ const Checkout = () => {
                     <p className="text-sm font-medium">Select Payment Method:</p>
                     <div className="grid grid-cols-3 gap-2">
                       {['bkash', 'nagad', 'rocket'].map(method => {
-                        const gw = activeGateways.find((g: any) => g.gateway_name === method);
+                        const gw = allGateways.find((g: any) => g.gateway_name === method);
                         const meta = manualMethodIcons[method];
                         const isSelected = manualSubMethod === method;
                         return (
