@@ -3,6 +3,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { AdminSidebar } from '@/components/layout/AdminSidebar';
 import { useAdminRealtime } from '@/hooks/useRealtime';
+import NotificationBell from '@/components/layout/NotificationBell';
 
 const AdminLayout = () => {
   const { user, roles, loading } = useAuth();
@@ -37,7 +38,8 @@ const AdminLayout = () => {
         <div className="flex-1 flex flex-col min-w-0">
           <header className="h-14 flex items-center border-b px-4 bg-background sticky top-0 z-40">
             <SidebarTrigger className="mr-3" />
-            <h1 className="font-heading font-bold text-lg text-foreground">Admin Panel</h1>
+            <h1 className="font-heading font-bold text-lg text-foreground flex-1">Admin Panel</h1>
+            <NotificationBell basePath="/admin" />
           </header>
           <main className="flex-1 p-4 md:p-6 overflow-auto">
             <div className="animate-in fade-in duration-200">

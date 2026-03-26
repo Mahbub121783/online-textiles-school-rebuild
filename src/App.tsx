@@ -29,6 +29,7 @@ const AssignmentsPage = lazy(() => import("./pages/dashboard/AssignmentsPage"));
 const CertificatesPage = lazy(() => import("./pages/dashboard/CertificatesPage"));
 const ReferralsPage = lazy(() => import("./pages/dashboard/ReferralsPage"));
 const InvoicesPage = lazy(() => import("./pages/dashboard/InvoicesPage"));
+const NotificationsPage = lazy(() => import("./pages/dashboard/NotificationsPage"));
 const InstructorLayout = lazy(() => import("./pages/instructor/InstructorLayout"));
 const InstructorDashboard = lazy(() => import("./pages/instructor/InstructorDashboard"));
 const InstructorCourses = lazy(() => import("./pages/instructor/InstructorCourses"));
@@ -112,6 +113,7 @@ const App = () => (
                   <Route path="certificates" element={<CertificatesPage />} />
                   <Route path="invoices" element={<InvoicesPage />} />
                   <Route path="referrals" element={<ReferralsPage />} />
+                  <Route path="notifications" element={<NotificationsPage />} />
                   <Route path="wallet" element={<WalletPage />} />
                   <Route path="settings" element={<SettingsPage />} />
                 </Route>
@@ -126,6 +128,7 @@ const App = () => (
                   <Route path="revenue" element={<RevenueDashboard />} />
                   <Route path="wallet" element={<InstructorWallet />} />
                   <Route path="students" element={<InstructorStudents />} />
+                  <Route path="notifications" element={<NotificationsPage />} />
                 </Route>
                 {/* Admin Panel */}
                 <Route path="/admin" element={<AdminLayout />}>
@@ -153,6 +156,7 @@ const App = () => (
                   {/* Certificates moved to Courses sub-tab */}
                   <Route path="hero-slides" element={<AdminHeroSlides />} />
                   <Route path="settings" element={<AdminSettings />} />
+                  <Route path="notifications" element={<NotificationsPage />} />
                   <Route path="activity" element={<AdminActivity />} />
                 </Route>
                 <Route path="/learn/:courseSlug/:lessonId" element={<LessonPlayer />} />

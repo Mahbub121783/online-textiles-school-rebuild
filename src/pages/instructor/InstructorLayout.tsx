@@ -3,6 +3,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { InstructorSidebar } from '@/components/layout/InstructorSidebar';
 import { useInstructorRealtime } from '@/hooks/useRealtime';
+import NotificationBell from '@/components/layout/NotificationBell';
 
 const InstructorLayout = () => {
   const { user, roles, loading } = useAuth();
@@ -37,7 +38,8 @@ const InstructorLayout = () => {
         <div className="flex-1 flex flex-col min-w-0">
           <header className="h-14 flex items-center border-b px-4 bg-background sticky top-0 z-40">
             <SidebarTrigger className="mr-3" />
-            <h1 className="font-heading font-bold text-lg text-foreground">Instructor Portal</h1>
+            <h1 className="font-heading font-bold text-lg text-foreground flex-1">Instructor Portal</h1>
+            <NotificationBell basePath="/instructor" />
           </header>
           <main className="flex-1 p-4 md:p-6 overflow-auto">
             <div className="animate-in fade-in duration-200">

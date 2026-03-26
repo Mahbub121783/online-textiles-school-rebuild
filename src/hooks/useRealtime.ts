@@ -64,6 +64,9 @@ export function useAdminRealtime() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'site_settings' }, () => {
         queryClient.invalidateQueries({ queryKey: ['site-settings'] });
       })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'quizzes' }, () => {
         queryClient.invalidateQueries({ queryKey: ['admin-quizzes'] });
         queryClient.invalidateQueries({ queryKey: ['quiz-question-counts'] });
@@ -109,6 +112,9 @@ export function useInstructorRealtime() {
         queryClient.invalidateQueries({ queryKey: ['instructor-courses'] });
         queryClient.invalidateQueries({ queryKey: ['instructor-courses-revenue'] });
       })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      })
       .subscribe();
 
     return () => {
@@ -136,6 +142,9 @@ export function useStudentRealtime() {
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'wallets' }, () => {
         queryClient.invalidateQueries({ queryKey: ['wallet'] });
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['notifications'] });
       })
       .subscribe();
 
