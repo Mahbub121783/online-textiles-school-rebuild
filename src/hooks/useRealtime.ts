@@ -112,6 +112,29 @@ export function useInstructorRealtime() {
         queryClient.invalidateQueries({ queryKey: ['instructor-courses'] });
         queryClient.invalidateQueries({ queryKey: ['instructor-courses-revenue'] });
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'lessons' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['instructor-lessons'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'quizzes' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['instructor-quizzes'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'assignments' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['instructor-assignments'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'quiz_attempts' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['quiz-attempt-counts'] });
+        queryClient.invalidateQueries({ queryKey: ['instructor-quiz-attempts'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'assignment_submissions' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['instructor-submissions'] });
+        queryClient.invalidateQueries({ queryKey: ['instructor-assign-subs'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'discussions' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['course-discussions'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'certificates' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['instructor-certificates'] });
+      })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, () => {
         queryClient.invalidateQueries({ queryKey: ['notifications'] });
       })
@@ -142,6 +165,16 @@ export function useStudentRealtime() {
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'wallets' }, () => {
         queryClient.invalidateQueries({ queryKey: ['wallet'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'lesson_progress' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['lesson-progress'] });
+        queryClient.invalidateQueries({ queryKey: ['enrollments'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'certificates' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['cert-count'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'discussions' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['lesson-discussions'] });
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, () => {
         queryClient.invalidateQueries({ queryKey: ['notifications'] });

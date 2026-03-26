@@ -1,4 +1,4 @@
-import { BookOpen, LayoutDashboard, PlusCircle, FileQuestion, ClipboardList, DollarSign, Settings, LogOut, GraduationCap, Wallet, Bell } from 'lucide-react';
+import { BookOpen, LayoutDashboard, PlusCircle, FileQuestion, ClipboardList, DollarSign, Settings, LogOut, GraduationCap, Wallet, Bell, FileText, Award } from 'lucide-react';
 import { NavLink } from '@/components/NavLink';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
@@ -20,8 +20,11 @@ const navItems = [
   { title: 'Dashboard', url: '/instructor', icon: LayoutDashboard },
   { title: 'My Courses', url: '/instructor/courses', icon: BookOpen },
   { title: 'Create Course', url: '/instructor/courses/new', icon: PlusCircle },
+  { title: 'Lessons', url: '/instructor/lessons', icon: FileText },
   { title: 'Quizzes', url: '/instructor/quizzes', icon: FileQuestion },
   { title: 'Assignments', url: '/instructor/assignments', icon: ClipboardList },
+  { title: 'Gradebook', url: '/instructor/gradebook', icon: GraduationCap },
+  { title: 'Certificates', url: '/instructor/certificates', icon: Award },
   { title: 'Revenue', url: '/instructor/revenue', icon: DollarSign },
   { title: 'Wallet', url: '/instructor/wallet', icon: Wallet },
   { title: 'Students', url: '/instructor/students', icon: GraduationCap },
